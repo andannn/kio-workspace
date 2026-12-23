@@ -15,6 +15,7 @@ val migrations get() = listOf(
 )
 
 suspend fun PgConnection.dropAllTables() {
+    exec("drop view if exists active_notes cascade")
     exec("drop table if exists schema_migrations cascade")
     exec("drop table if exists users cascade")
     exec("drop table if exists sessions cascade")
@@ -162,5 +163,9 @@ add column delete_at timestamptz;
 create index if not exists idx_notes_delete_at
 on notes(delete_at)
 where delete_at is not null;
+
+create or replace view active_notes as
+select * from notes
+where delete_at is null;
     """.trimIndent()
 )

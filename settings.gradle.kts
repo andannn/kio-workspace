@@ -30,5 +30,5 @@ dependencyResolutionManagement {
 
 include(":app")
 include(":shared")
-include(":db:schema")
-include(":db:migration")
+include(":tool:cleanup")
+include(":tool:migration")

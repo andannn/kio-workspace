@@ -17,6 +17,7 @@ class MockRepositoryImpl : Repository {
         var title: String,
         val blocks: MutableList<NoteBlock> = mutableListOf(),
         val tags: MutableList<String> = mutableListOf(),
+        var deleted: Boolean = false,
     )
 
     private data class MockFolder(
@@ -45,7 +46,7 @@ class MockRepositoryImpl : Repository {
     private var nextBlockId = (notes.flatMap { it.blocks }.maxOfOrNull { it.blockId } ?: 0L) + 1
     private var nextFolderId = (folders.maxOfOrNull { it.id } ?: 0L) + 1
 
-    private fun findNote(id: Long) = notes.firstOrNull { it.id == id }
+    private fun findNote(id: Long) = notes.firstOrNull { it.id == id && !it.deleted }
 
     private fun MockNote.snapshot(): Note = Note(
         id = id,
@@ -100,7 +101,11 @@ class MockRepositoryImpl : Repository {
     }
 
     override suspend fun getAllNoteMetaData(userId: Long): List<Note> {
-        return notes.map { it.snapshot() }
+        return notes.filter { !it.deleted }.map { it.snapshot() }
+    }
+
+    override suspend fun getTrashNotes(userId: Long): List<Note> {
+        return notes.filter { it.deleted }.map { it.snapshot() }
     }
 
     override suspend fun getNoteById(userId: Long, id: Long): Note? {
@@ -161,11 +166,14 @@ class MockRepositoryImpl : Repository {
     }
 
     override suspend fun deleteNoteById(userId: Long, id: Long) {
-        val index = notes.indexOfFirst { it.id == id }
-        if (index == -1) return
+        val note = findNote(id) ?: return
+        note.deleted = true
+    }
 
-        notes.removeAt(index)
-        folders.forEach { it.noteIds.removeAll { noteId -> noteId == id } }
+    override suspend fun restoreNoteById(userId: Long, id: Long): Note? {
+        val note = notes.firstOrNull { it.id == id && it.deleted } ?: return null
+        note.deleted = false
+        return note.snapshot()
     }
 
     override suspend fun addBlockAfter(

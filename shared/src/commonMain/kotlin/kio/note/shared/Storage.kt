@@ -33,4 +33,4 @@ expect suspend fun fileSink(path: String): AsyncRawSink
 
 expect suspend fun fileSource(path: String): AsyncRawSource
 
-expect suspend fun removeFile(path: String)
+expect suspend fun removeFile(path: String, mustExist: Boolean = true): Boolean

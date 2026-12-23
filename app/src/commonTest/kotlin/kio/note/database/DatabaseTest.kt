@@ -29,8 +29,21 @@ abstract class DatabaseTest {
     @Test
     fun deleteNoteByIdTest() = withTestPgDatabase {
         val note = createNoteForUser("new note", 1)
-        deleteNoteById(note.id)
+        deleteNoteById(1, note.id)
         assertTrue(getNoteByIdAndBlocks(1, note.id).isEmpty())
+        assertTrue(getTrashNotes(1).any { it.id == note.id })
+    }
+
+    @Test
+    fun restoreNoteByIdTest() = withTestPgDatabase {
+        val note = createNoteForUser("new note", 1)
+        deleteNoteById(1, note.id)
+        assertTrue(getNoteByIdAndBlocks(1, note.id).isEmpty())
+
+        val restored = restoreNoteById(1, note.id)
+        assertEquals(note.id, restored?.id)
+        assertTrue(getTrashNotes(1).none { it.id == note.id })
+        assertEquals("new note", getNoteByIdAndBlocks(1, note.id).firstOrNull()?.title)
     }
 
     @Test

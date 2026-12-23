@@ -27,12 +27,17 @@ fun Route.notesRoute() {
             get { call -> call.handleGetNoteList() }
         }
 
+        route("trash") {
+            get { call -> call.handleGetTrashNotes() }
+        }
+
         notesFolders()
 
         route("/{id}") {
             inject(NoteId()) {
                 get { call -> call.noteMainPage(noteId = requireNoteId()) }
                 delete { call -> call.handleDeleteNote() }
+                post("restore") { call -> call.handleRestoreNote() }
 
                 post("change_folder") { call -> call.handleChangeFolder() }
                 get("target_folder_list") { call -> call.handleGetMoveTargetFolders() }
@@ -139,21 +144,65 @@ private suspend fun CallContext.handleChangeTitle() {
 }
 
 context(repo: Repository)
+private suspend fun CallContext.handleGetTrashNotes() {
+    val notes = repo.getTrashNotes(requireSession().userId)
+    respondHtml {
+        trashNoteList(notes)
+    }
+}
+
+context(repo: Repository)
+private suspend fun CallContext.handleRestoreNote() {
+    val userId = requireSession().userId
+    val noteId = requireNoteId()
+    val restored = repo.restoreNoteById(userId, noteId)
+    if (restored == null) {
+        respond(HttpStatusCode.NotFound)
+        return
+    }
+
+    val recentNotes = repo.getAllNoteMetaData(userId)
+    val folders = repo.getAllNoteFolder(userId)
+    respondHtml {
+        ul {
+            id = "note-list-items"
+            hxSwapOob = "innerHTML"
+
+            noteList(recentNotes, selectedNoteId = null)
+        }
+        ul {
+            id = "folder_items"
+            hxSwapOob = "innerHTML"
+
+            noteFolders(folders)
+        }
+    }
+}
+
+context(repo: Repository)
 private suspend fun CallContext.handleDeleteNote() {
+    val userId = requireSession().userId
     val idToDelete = requireNoteId()
     val currentNoteId = requestParameters["currentNoteId"]?.toLongOrNull()
 
-    repo.deleteNoteById(userId = requireSession().userId, idToDelete)
-    if (currentNoteId != idToDelete) {
-        respond(HttpStatusCode.OK)
-        return
-    }
+    repo.deleteNoteById(userId = userId, idToDelete)
+    val trashNotes = repo.getTrashNotes(userId)
+
     respondHtml {
-        div {
-            id = "note-content"
+        ul {
+            id = "trash-list-items"
             hxSwapOob = "innerHTML"
 
-            noteMainContentEmpty()
+            trashNoteList(trashNotes)
+        }
+
+        if (currentNoteId == idToDelete) {
+            div {
+                id = "note-content"
+                hxSwapOob = "innerHTML"
+
+                noteMainContentEmpty()
+            }
         }
     }
 }

@@ -1329,3 +1329,39 @@ hr {
         padding: 28px 24px;
     }
 }
+
+
+/* Trash Box */
+
+.sidebar-trash {
+    margin-top: 20px;
+}
+
+.trash-note-item {
+    gap: 6px;
+    padding-right: 6px;
+}
+
+.trash-note-item .note-item-open {
+    color: var(--text-secondary);
+    cursor: default;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.trash-restore-btn {
+    flex-shrink: 0;
+    padding: 4px 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.trash-restore-btn:hover {
+    background: var(--bg-surface-hover);
+    color: var(--text-primary);
+}

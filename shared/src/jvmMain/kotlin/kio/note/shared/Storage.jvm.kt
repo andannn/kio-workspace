@@ -23,8 +23,11 @@ actual suspend fun fileSink(path: String): AsyncRawSink {
     }
 }
 
-actual suspend fun removeFile(path: String) {
-    SystemFileSystem.delete(path = Path(path), mustExist = true)
+actual suspend fun removeFile(path: String, mustExist: Boolean): Boolean {
+    val filePath = Path(path)
+    if (!mustExist && !SystemFileSystem.exists(filePath)) return false
+    SystemFileSystem.delete(path = filePath, mustExist = mustExist)
+    return true
 }
 
 actual suspend fun fileSource(path: String): AsyncRawSource {

@@ -35,6 +35,7 @@ import kio.note.database.deleteNoteById
 import kio.note.database.deleteNoteFolder
 import kio.note.database.getAllNote
 import kio.note.database.getAllNoteFolder
+import kio.note.database.getTrashNotes
 import kio.note.database.getNoteBlocksById
 import kio.note.database.getNoteBlocksByNoteBlockId
 import kio.note.database.getNoteBlocksFlow
@@ -44,6 +45,7 @@ import kio.note.database.getNoteFolderByNoteId
 import kio.note.database.getUserByUsername
 import kio.note.database.getUserIdBySessionId
 import kio.note.database.removeNoteTagAndReturnUpdated
+import kio.note.database.restoreNoteById
 import kio.note.database.saveCheckedToBlock
 import kio.note.database.saveImageToBlockAndChangeTypeToImage
 import kio.note.database.saveIndentToBlock
@@ -275,11 +277,13 @@ interface Repository {
     suspend fun createNewNoteForUser(userId: Long): Note
     suspend fun getAllNoteFolder(userId: Long, excludedFolderIds: List<Long> = emptyList()): List<NoteFolder>
     suspend fun getAllNoteMetaData(userId: Long): List<Note>
+    suspend fun getTrashNotes(userId: Long): List<Note>
     suspend fun getNoteById(userId: Long, id: Long): Note?
     suspend fun getNoteFolderByNoteId(userId: Long, noteId: Long): NoteFolder?
     suspend fun getNoteBlocksFlow(userId: Long, id: Long): Flow<NoteBlock>
     suspend fun changeNoteTitleById(userId: Long, id: Long, title: String): Note?
     suspend fun deleteNoteById(userId: Long, id: Long)
+    suspend fun restoreNoteById(userId: Long, id: Long): Note?
     suspend fun addBlockAfter(userId: Long, noteId: Long, blockId: Long?, type: BlockType, indent: Int = 0): NoteBlock?
     suspend fun addBlocksAfter(userId: Long, noteId: Long, blockId: Long?, blocks: List<ParsedMarkdownBlock>): List<NoteBlock>?
     suspend fun updateNoteBlock(userId: Long, noteId: Long, blockId: Long, type: BlockType, textContent: String, extra: Any?): NoteBlock?
@@ -384,12 +388,15 @@ private class RepositoryImpl(
     }
 
     override suspend fun deleteNoteById(userId: Long, id: Long) {
-        pgPool.useConnection { c ->
-            val imageUrls = c.getNoteBlocksById(userId, id).mapNotNull { it.imageUrl }
-            c.deleteNoteById(id)
+        pgPool.useConnection { it.deleteNoteById(userId, id) }
+    }
 
-            imageUrls.forEach { removeFile(imageUrlToLocalPath(it)) }
-        }
+    override suspend fun getTrashNotes(userId: Long): List<Note> {
+        return pgPool.useConnection { it.getTrashNotes(userId) }.map { it.toNote() }
+    }
+
+    override suspend fun restoreNoteById(userId: Long, id: Long): Note? {
+        return pgPool.useConnection { it.restoreNoteById(userId, id) }?.toNote()
     }
 
     override suspend fun addBlockAfter(

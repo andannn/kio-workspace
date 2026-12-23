@@ -26,7 +26,6 @@ kotlin {
         }
         commonMain.dependencies {
             implementation(project(":shared"))
-            implementation(project(":db:schema"))
             implementation(libs.kio.postgres.connection)
             implementation(libs.kio.io)
         }

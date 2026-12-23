@@ -98,10 +98,48 @@ suspend fun PgConnection.getUserByUsername(userName: String): NoteUserEntity? {
     return ret.firstOrNull()
 }
 
-suspend fun PgConnection.deleteNoteById(id: Long) {
-    exec("delete from notes where id = $1") {
+suspend fun PgConnection.deleteNoteById(userId: Long, id: Long) {
+    exec(
+        """
+        update notes
+        set delete_at = now()
+        where id = $1 and user_id = $2 and delete_at is null
+        """.trimIndent()
+    ) {
         param(id, PostgresInt8Serializer)
+        param(userId, PostgresInt8Serializer)
     }
+}
+
+suspend fun PgConnection.getTrashNotes(userId: Long): List<NotesEntity> {
+    val ret: Flow<NotesEntity> = query(
+        """
+        select * from notes
+        where user_id = $1
+          and delete_at is not null
+        order by delete_at desc
+        """.trimIndent()
+    ) {
+        param(userId, PostgresInt8Serializer)
+    }
+    return ret.toList()
+}
+
+suspend fun PgConnection.restoreNoteById(userId: Long, id: Long): NotesEntity? {
+    val ret: Flow<NotesEntity> = query(
+        """
+        update notes
+        set delete_at = null
+        where id = $1
+          and user_id = $2
+          and delete_at is not null
+        returning *
+        """.trimIndent()
+    ) {
+        param(id, PostgresInt8Serializer)
+        param(userId, PostgresInt8Serializer)
+    }
+    return ret.firstOrNull()
 }
 
 suspend fun PgConnection.createNoteForUser(title: PgText, userId: Long): NotesEntity {
@@ -109,7 +147,7 @@ suspend fun PgConnection.createNoteForUser(title: PgText, userId: Long): NotesEn
         """
             insert into notes(title, user_id)
             values ($1, $2)
-            returning id, title, create_at, update_at, user_id, note_folder_id, tags
+            returning *
         """.trimIndent()
     ) {
         param(title, PostgresTextSerializer)
@@ -203,7 +241,7 @@ suspend fun PgConnection.createBlockAfter(
 
 suspend fun PgConnection.getAllNote(userId: Long): List<NotesEntity> {
     val ret: Flow<NotesEntity> = query("""
-        select * from notes where user_id = $1 order by update_at desc
+        select * from active_notes where user_id = $1 order by update_at desc
     """.trimIndent()) {
         param(userId, PostgresInt8Serializer)
     }
@@ -240,8 +278,8 @@ suspend fun PgConnection.changeNoteTitle(userId: Long, noteId: PgInt8, title: Pg
         """
         update notes
         set title = $2, update_at = now()
-        where id = $1 and user_id = $3
-        returning id, title, create_at, update_at, user_id, note_folder_id, tags
+        where id = $1 and user_id = $3 and delete_at is null
+        returning *
         """.trimIndent()
     ) {
         param(noteId, PostgresInt8Serializer)
@@ -275,7 +313,7 @@ suspend fun PgConnection.getNoteByIdAndBlocks(userId: Long, noteId: PgInt8): Lis
         """
         select n.id, n.title, n.create_at, n.update_at, n.user_id, n.note_folder_id, n.tags,
                b.id as block_id, b.type, b.sort_order, b.text_content, b.image_url, b.checked, b.indent
-        from notes n
+        from active_notes n
         left join note_blocks b on b.note_id = n.id
         where n.id = $1 and n.user_id = $2
         order by b.sort_order, b.id
@@ -464,8 +502,8 @@ suspend fun PgConnection.changeNoteFolder(userId: Long, noteId: Long, folderId: 
         update notes
         set
             note_folder_id = $1
-        where id = $2 and user_id = $3
-        returning id, title, create_at, update_at, user_id, note_folder_id, tags 
+        where id = $2 and user_id = $3 and delete_at is null
+        returning * 
     """.trimIndent()) {
         param(folderId, PostgresInt8Serializer.nullable)
         param(noteId, PostgresInt8Serializer)
@@ -508,7 +546,7 @@ suspend fun PgConnection.getAllNoteFolder(
             notes.id,
             notes.title
         from note_folders
-        left join notes
+        left join active_notes as notes
             on notes.note_folder_id = note_folders.id
         where note_folders.user_id = $1
         $excludeClause
@@ -637,7 +675,7 @@ private suspend fun TransactionScope.getNoteFolderById(userId: Long, folderId: L
             notes.id,
             notes.title
         from note_folders
-        left join notes
+        left join active_notes as notes
             on notes.note_folder_id = note_folders.id
         where note_folders.id = $1 and note_folders.user_id = $2
     """.trimIndent()) {
@@ -656,7 +694,7 @@ suspend fun PgConnection.getNoteFolderByNoteId(userId: Long, noteId: Long): List
             notes.id,
             notes.title
         from note_folders
-        left join notes
+        left join active_notes as notes
             on notes.note_folder_id = note_folders.id
         where notes.id = $1 and
             notes.user_id = $2
@@ -686,7 +724,7 @@ suspend fun PgConnection.createNewNoteFolder(userId: Long, folderName: String): 
 
 private suspend fun TransactionScope.touchNote(noteId: Long) {
     exec("""
-        update notes set update_at = now() where id = $1
+        update notes set update_at = now() where id = $1 and delete_at is null
     """.trimIndent()) {
         param(noteId, PostgresInt8Serializer)
     }
@@ -859,7 +897,7 @@ private suspend fun TransactionScope.blocksBelongsToUser(
         select exists(
             select 1
             from note_blocks b
-            join notes n on n.id = b.note_id
+            join active_notes n on n.id = b.note_id
             where b.id = $1 and n.user_id = $2
         ) as belongs
     """.trimIndent()) {
@@ -878,7 +916,7 @@ private suspend fun TransactionScope.noteBelongsToUser(
     return query<Result>("""
         select exists(
             select 1
-            from notes
+            from active_notes
             where id = $1 and user_id = $2
         ) as belongs
     """.trimIndent()) {

@@ -14,4 +14,4 @@ POSTGRES_PORT=15430 \
 POSTGRES_USER=test_user \
 POSTGRES_PASSWORD=test_password \
 POSTGRES_DB=test_database \
-./gradlew :db:schema:jvmTest "$@"
+./gradlew :shared:jvmTest --tests "kio.note.db.MigrationTest" "$@"

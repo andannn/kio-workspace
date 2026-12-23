@@ -71,6 +71,19 @@ fun TagConsumer<*>.noteAsideMenu(selectedNoteId: Long? = null) {
                 id = noteListId
             }
         }
+
+        section(classes = "sidebar-notes sidebar-trash") {
+            hxGet = "/notes/trash"
+            hxTrigger = "load"
+            val trashListId = "trash-list-items"
+            hxTarget = "#$trashListId"
+            hxSwap = "innerHTML"
+
+            h2(classes = "section-title") { +"Trash" }
+            ul {
+                id = trashListId
+            }
+        }
     }
 
     div(classes = "sidebar-footer") {
@@ -95,6 +108,31 @@ fun TagConsumer<*>.noteFolders(
 ) {
     folders.forEach { folder ->
         folderItem(folder, expanded = folder.id == expandedFolderId)
+    }
+}
+
+fun TagConsumer<*>.trashNoteList(notes: List<Note>) {
+    if (notes.isEmpty()) {
+        li(classes = "menu-empty") { +"Empty" }
+        return
+    }
+    notes.forEach { note ->
+        trashNoteItem(note)
+    }
+}
+
+fun TagConsumer<*>.trashNoteItem(note: Note) {
+    li(classes = "note-item trash-note-item") {
+        id = "trash-note-${note.id}"
+        span(classes = "note-item-open") {
+            +(note.title.ifEmpty { "Untitled" })
+        }
+        button(classes = "trash-restore-btn", type = ButtonType.button) {
+            hxPost = "/notes/${note.id}/restore"
+            hxTarget = "closest .trash-note-item"
+            hxSwap = "delete"
+            +"Restore"
+        }
     }
 }
 

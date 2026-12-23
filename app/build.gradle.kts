@@ -30,7 +30,6 @@ kotlin {
         }
         commonMain.dependencies {
             implementation(project(":shared"))
-            implementation(project(":db:schema"))
             implementation(libs.kio.http)
             implementation(libs.kio.compression)
             implementation(libs.hash.sha2)

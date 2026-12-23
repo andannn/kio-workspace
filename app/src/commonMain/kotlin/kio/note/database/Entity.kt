@@ -63,6 +63,8 @@ data class NotesEntity(
     val folderId: PgInt8?,
     @SerialName("tags")
     val tags: PgArray<PgText>,
+    @SerialName("delete_at")
+    val deleteAt: PgTimestampTz? = null,
 )
 
 @Serializable

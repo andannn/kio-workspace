@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.serialization)
 }
 
 kotlin {
@@ -14,6 +15,7 @@ kotlin {
             implementation(libs.kio.poller.uring)
         }
         commonMain.dependencies {
+            api(libs.kio.postgres.migration)
             api(libs.kio.postgres.connection)
             api(libs.kio.io)
         }

@@ -24,17 +24,19 @@ actual suspend fun fileSink(path: String): AsyncRawSink {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-actual suspend fun removeFile(path: String) {
+actual suspend fun removeFile(path: String, mustExist: Boolean): Boolean {
     val io = currentCoroutineContext().poller.io
     val result = io.unlink(path, 0)
 
     if (result < 0) {
         val errorCode = -result
+        if (!mustExist && errorCode == ENOENT) return false
         val message = strerror(errorCode)?.toKString()
             ?: "errno=$errorCode"
 
         throw IOException("unlink failed for $path: $message")
     }
+    return true
 }
 
 @OptIn(ExperimentalForeignApi::class)
