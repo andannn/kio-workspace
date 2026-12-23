@@ -6,8 +6,9 @@ import kio.compression.WriteZipScope
 import kio.compression.file
 import kio.note.domain.Note
 import kio.note.domain.NoteBlock
-import kio.note.domain.imageFileName
-import kio.note.domain.imageUrlToLocalPath
+import kio.note.shared.fileSource
+import kio.note.shared.imageFileName
+import kio.note.shared.imageUrlToLocalPath
 import kotlinx.coroutines.flow.Flow
 
 fun validName(source: String): String {

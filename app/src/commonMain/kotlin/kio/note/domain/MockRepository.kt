@@ -4,7 +4,7 @@ import kio.async.AsyncRawSource
 import kio.note.domain.NoteBlock.*
 import kio.note.util.ParsedMarkdownBlock
 import kio.note.domain.NoteBlock.Text.*
-import kio.note.util.Config
+import kio.note.shared.UPLOAD_DIR
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.io.files.Path
@@ -237,7 +237,7 @@ class MockRepositoryImpl : Repository {
 
         val block = note.blocks[blockIndex]
         if (block is NoteBlock.Image && block.url != null) {
-            val oldPath = Path(Config.UPLOAD_DIR, block.url.substringAfterLast("/"))
+            val oldPath = Path(UPLOAD_DIR, block.url.substringAfterLast("/"))
             SystemFileSystem.delete(oldPath)
         }
 

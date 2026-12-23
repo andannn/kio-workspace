@@ -1,4 +1,4 @@
-package kio.note.util
+package kio.note.shared
 
 import kio.async.AsyncRawSink
 import kio.async.AsyncRawSource
@@ -6,7 +6,7 @@ import kotlinx.io.Buffer
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 
-internal actual suspend fun fileSink(path: String): AsyncRawSink {
+actual suspend fun fileSink(path: String): AsyncRawSink {
     val sink = SystemFileSystem.sink(Path(path))
     return object : AsyncRawSink {
         override suspend fun write(source: Buffer, byteCount: Long) {
@@ -23,11 +23,11 @@ internal actual suspend fun fileSink(path: String): AsyncRawSink {
     }
 }
 
-internal actual suspend fun removeFile(path: String) {
+actual suspend fun removeFile(path: String) {
     SystemFileSystem.delete(path = Path(path), mustExist = true)
 }
 
-internal actual suspend fun fileSource(path: String): AsyncRawSource {
+actual suspend fun fileSource(path: String): AsyncRawSource {
     val source = SystemFileSystem.source(Path(path))
     return object : AsyncRawSource {
         override suspend fun close() {

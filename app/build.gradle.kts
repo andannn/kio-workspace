@@ -29,6 +29,7 @@ kotlin {
             implementation(libs.kio.poller.uring)
         }
         commonMain.dependencies {
+            implementation(project(":shared"))
             implementation(project(":db:schema"))
             implementation(libs.kio.http)
             implementation(libs.kio.compression)

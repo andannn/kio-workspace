@@ -1,4 +1,4 @@
-package kio.note.util
+package kio.note.shared
 
 import kio.async.AsyncRawSink
 import kio.async.AsyncRawSource
@@ -12,7 +12,7 @@ import kotlinx.io.IOException
 import platform.posix.*
 
 @OptIn(ExperimentalForeignApi::class)
-internal actual suspend fun fileSink(path: String): AsyncRawSink {
+actual suspend fun fileSink(path: String): AsyncRawSink {
     val io = currentCoroutineContext().poller.io
     val fd = io.open(path, O_WRONLY or O_CREAT or O_TRUNC or O_CLOEXEC, 0x1A4.toUInt())
 
@@ -24,7 +24,7 @@ internal actual suspend fun fileSink(path: String): AsyncRawSink {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-internal actual suspend fun removeFile(path: String) {
+actual suspend fun removeFile(path: String) {
     val io = currentCoroutineContext().poller.io
     val result = io.unlink(path, 0)
 
@@ -38,7 +38,7 @@ internal actual suspend fun removeFile(path: String) {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-internal actual suspend fun fileSource(path: String): AsyncRawSource {
+actual suspend fun fileSource(path: String): AsyncRawSource {
     val io = currentCoroutineContext().poller.io
     val fd = io.open(path, O_RDONLY or O_CLOEXEC, 0x1A4.toUInt())
     if (fd < 0) {

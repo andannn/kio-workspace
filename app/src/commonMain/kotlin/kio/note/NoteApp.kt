@@ -7,9 +7,9 @@ import kio.http.*
 import kio.note.domain.MockRepositoryImpl
 import kio.note.domain.Repository
 import kio.note.page.noteMainPage
+import kio.note.shared.createPgPool
+import kio.note.shared.loadDbEnv
 import kio.note.util.Env
-import kio.postgres.conn.PgConnectionPool
-import kio.postgres.conn.openPgConnection
 import kio.tls.pem
 import kio.tls.withServerTls
 import kotlinx.coroutines.CoroutineScope
@@ -78,14 +78,14 @@ private suspend fun CoroutineScope.setupServer(
         }
 
         DataSourceType.LOCAL_DB -> {
-            val repo = Repository(createPgPool(env))
+            val repo = Repository(createPgPool(env.db))
             httpServer(serverSocket = serverSocket) {
                 block(repo)
             }
         }
 
         DataSourceType.PRODUCTION -> {
-            val repo = Repository(createPgPool(env))
+            val repo = Repository(createPgPool(env.db))
             httpServer(
                 serverSocket = serverSocket,
                 loggingBackEnd = AsyncLoggingBackEnd(this, enableTrace = true),
@@ -104,26 +104,10 @@ private suspend fun CoroutineScope.setupServer(
 }
 
 private fun loadEnv() = Env(
-    postgresHost = getEnv("POSTGRES_HOST") ?: "127.0.0.1",
-    postgresPort = getEnv("POSTGRES_PORT")?.toIntOrNull() ?: 5432,
-    postgresUser = getEnv("POSTGRES_USER") ?: "postgres",
-    postgresPassword = getEnv("POSTGRES_PASSWORD") ?: "",
-    postgresDatabase = getEnv("POSTGRES_DB") ?: "knote",
+    db = loadDbEnv(),
     tlsCert = getEnv("TLS_CERT") ?: "",
     tlsKey = getEnv("TLS_KEY") ?: "",
 )
-
-private fun CoroutineScope.createPgPool(env: Env): PgConnectionPool {
-    return PgConnectionPool(3) {
-        openPgConnection(
-            env.postgresHost,
-            env.postgresPort,
-            env.postgresUser,
-            env.postgresPassword,
-            env.postgresDatabase,
-        )
-    }
-}
 
 private fun LoggerInterceptor(): CallInterceptor = CallInterceptor { context, proceed ->
     val newLogger = currentLoggingBackend().newLogger("Call", mapOf("CallId" to currentCallId()))

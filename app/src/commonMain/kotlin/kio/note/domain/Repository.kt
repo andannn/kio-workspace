@@ -6,8 +6,11 @@ import kio.async.poller
 import kio.http.currentLogger
 import kio.http.info
 import kio.http.trace
+import kio.note.shared.UPLOAD_DIR
+import kio.note.shared.fileSink
+import kio.note.shared.imageUrlToLocalPath
+import kio.note.shared.removeFile
 import kio.note.util.compressImageSourceToWebp
-import kio.note.util.fileSink
 import kotlinx.coroutines.currentCoroutineContext
 import kio.note.database.NewBlockRecord
 import kio.note.database.NoteBlockEntity
@@ -47,10 +50,8 @@ import kio.note.database.saveIndentToBlock
 import kio.note.database.updateContentForTextBlock
 import kio.note.database.updateImageBlock
 import kio.note.database.updateNoteBlock
-import kio.note.util.Config
 import kio.note.util.ParsedMarkdownBlock
 import kio.note.util.hashPassword
-import kio.note.util.removeFile
 import kio.postgres.conn.PgConnectionPool
 import kio.postgres.conn.useConnection
 import kotlinx.coroutines.flow.Flow
@@ -619,7 +620,7 @@ suspend fun saveImageAndRemoveOldIfNotNull(
     oldImageUrl: String?
 ): String {
     val fileName = Uuid.random().toString() + ".webp"
-    val filePath = Path(Config.UPLOAD_DIR, fileName).toString()
+    val filePath = Path(UPLOAD_DIR, fileName).toString()
 
     currentLogger().trace("Compressing and saving image via FFmpeg pipeline to $filePath")
     val io = currentCoroutineContext().poller.io
@@ -645,12 +646,4 @@ suspend fun saveImageAndRemoveOldIfNotNull(
     }
 
     return "/attachments/$fileName"
-}
-
-fun imageUrlToLocalPath(url: String): String {
-    return Path(Config.UPLOAD_DIR, imageFileName(url)).toString()
-}
-
-fun imageFileName(url: String): String {
-    return url.substringAfterLast("/")
 }

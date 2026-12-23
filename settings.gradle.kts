@@ -29,5 +29,6 @@ dependencyResolutionManagement {
 }
 
 include(":app")
+include(":shared")
 include(":db:schema")
 include(":db:migration")
