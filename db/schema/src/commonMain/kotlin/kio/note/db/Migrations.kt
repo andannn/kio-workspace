@@ -11,6 +11,7 @@ val migrations get() = listOf(
     migration_4,
     migration_5,
     migration_6,
+    migration_7,
 )
 
 suspend fun PgConnection.dropAllTables() {
@@ -148,5 +149,18 @@ val migration_6 = Migration(
     sql = """
 alter table note_blocks
 add column indent integer not null default 0;
+    """.trimIndent()
+)
+
+val migration_7 = Migration(
+    version = 7,
+    name = "migration_7",
+    sql = """
+alter table notes
+add column delete_at timestamptz;
+
+create index if not exists idx_notes_delete_at
+on notes(delete_at)
+where delete_at is not null;
     """.trimIndent()
 )

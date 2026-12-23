@@ -3,11 +3,13 @@ package kio.note.db
 import kio.async.io.getEnv
 import kio.async.poller.select.Select
 import kio.postgres.conn.PgConnection
+import kio.postgres.conn.exec
 import kio.postgres.conn.openPgConnection
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
 import kio.async.runPollEventLoop
+import kio.postgres.conn.exec
 import kio.postgres.conn.query
 import kio.postgres.migration.MigrationResult
 import kio.postgres.migration.migrate
@@ -87,6 +89,12 @@ class MigrationTest {
     fun migrateFromVer4To5() = withTestPgDatabase {
         assertIs<MigrationResult.Success>(migrate(migrations, targetVersion = 4))
         assertIs<MigrationResult.Success>(migrate(migrations, targetVersion = 5))
+    }
+
+    @Test
+    fun migrateFromVer6To7() = withTestPgDatabase {
+        assertIs<MigrationResult.Success>(migrate(migrations, targetVersion = 6))
+        assertIs<MigrationResult.Success>(migrate(migrations, targetVersion = 7))
     }
 
     fun withTestPgDatabase(
