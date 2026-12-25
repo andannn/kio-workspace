@@ -1,0 +1,82 @@
+package kio.auth
+
+import kio.async.io.ServerSocket
+import kio.shared.CURRENT_DATA_SOURCE
+import kio.shared.DataSourceType
+import kio.shared.createPgPool
+import kio.shared.httpServer
+import kio.http.AsyncLoggingBackEnd
+import kio.http.CallId
+import kio.http.DefaultExceptionHandler
+import kio.http.Route
+import kio.tls.pem
+import kio.tls.withServerTls
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlin.uuid.Uuid
+
+private val DATA_SOURCE = CURRENT_DATA_SOURCE
+
+suspend fun CoroutineScope.authApp(
+    publicSocket: ServerSocket,
+    internalSocket: ServerSocket,
+    env: AuthEnv = loadAuthEnv(),
+) = coroutineScope {
+    val pool = createPgPool(env.db, maxConnections = 5)
+
+    launch {
+        httpServer(serverSocket = internalSocket) {
+            inject(CallId { Uuid.random().toString() }, DefaultExceptionHandler) {
+                authInternalRoutes(pool)
+            }
+        }
+    }
+
+    setupServer(
+        dataSource = DATA_SOURCE,
+        serverSocket = publicSocket,
+        env = env,
+    ) {
+        inject(CallId { Uuid.random().toString() }, DefaultExceptionHandler) {
+            authPublicRoutes(
+                pool = pool,
+                env = env,
+                cookieSecure = DATA_SOURCE == DataSourceType.PRODUCTION,
+            )
+        }
+    }
+}
+
+private suspend fun CoroutineScope.setupServer(
+    dataSource: DataSourceType,
+    serverSocket: ServerSocket,
+    env: AuthEnv,
+    block: suspend Route.() -> Unit,
+) {
+    when (dataSource) {
+        DataSourceType.MOCK -> error("MOCK is not supported in kio-auth")
+
+        DataSourceType.LOCAL_DB -> {
+            httpServer(serverSocket = serverSocket) {
+                block()
+            }
+        }
+
+        DataSourceType.PRODUCTION -> {
+            httpServer(
+                serverSocket = serverSocket,
+                loggingBackEnd = AsyncLoggingBackEnd(this, enableTrace = true),
+                connectionWrapper = {
+                    withServerTls(
+                        env.tlsCert.pem,
+                        env.tlsKey.pem,
+                        supportAlpnProtocols = listOf("h2", "http/1.1"),
+                    )
+                },
+            ) {
+                block()
+            }
+        }
+    }
+}
