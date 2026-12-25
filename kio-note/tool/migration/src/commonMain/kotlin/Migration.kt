@@ -1,7 +1,7 @@
 import kio.note.db.migrations
-import kio.note.shared.DbEnv
-import kio.note.shared.openPgConnection
-import kio.note.shared.requireDbEnv
+import kio.shared.DbEnv
+import kio.shared.openPgConnection
+import kio.shared.requireDbEnv
 import kio.postgres.migration.MigrationResult
 import kio.postgres.migration.migrate
 import kotlinx.coroutines.CoroutineScope

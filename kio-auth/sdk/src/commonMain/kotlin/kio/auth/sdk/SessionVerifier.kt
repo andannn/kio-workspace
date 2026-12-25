@@ -71,11 +71,6 @@ private suspend fun fetchSessionUser(config: AuthConfig, sessionId: String): Aut
             append(':')
             append(config.verifyPort)
             append("\r\n")
-            if (!config.internalToken.isNullOrEmpty()) {
-                append("X-Internal-Token: ")
-                append(config.internalToken)
-                append("\r\n")
-            }
             append("Connection: close\r\n\r\n")
         }
         conn.sink.writeString(request)

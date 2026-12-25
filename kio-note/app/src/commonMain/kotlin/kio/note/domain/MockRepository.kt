@@ -4,7 +4,7 @@ import kio.async.AsyncRawSource
 import kio.note.domain.NoteBlock.*
 import kio.note.util.ParsedMarkdownBlock
 import kio.note.domain.NoteBlock.Text.*
-import kio.note.shared.UPLOAD_DIR
+import kio.note.common.UPLOAD_DIR
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.io.files.Path

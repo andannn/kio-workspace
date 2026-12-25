@@ -26,6 +26,7 @@ kotlin {
             implementation(libs.kio.poller.uring)
         }
         commonMain.dependencies {
+            implementation(project(":shared"))
             implementation(libs.kio.postgres.migration)
             implementation(libs.kio.postgres.connection)
             implementation(libs.kio.io)
@@ -34,4 +35,15 @@ kotlin {
             implementation(libs.kotlin.test)
         }
     }
+}
+
+tasks.register<Sync>("prepareAuthDBMigrationTool") {
+    dependsOn("linkReleaseExecutableLinuxX64")
+
+    from(layout.buildDirectory.dir("bin/linuxX64/releaseExecutable")) {
+        include("migration.kexe")
+        rename("migration.kexe", "kauth_db_migration")
+    }
+
+    into(layout.buildDirectory.dir("dist/kauth"))
 }

@@ -28,8 +28,10 @@ dependencyResolutionManagement {
     }
 }
 
+include(":shared")
+
 include(":kio-note:app")
-include(":kio-note:shared")
+include(":kio-note:common")
 include(":kio-note:tool:cleanup")
 include(":kio-note:tool:migration")
 

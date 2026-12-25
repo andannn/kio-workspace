@@ -3,7 +3,7 @@
 --
 
 
--- Dumped from database version 17.10 (Debian 17.10-1.pgdg13+1)
+-- Dumped from database version 17.12 (Debian 17.12-1.pgdg13+1)
 -- Dumped by pg_dump version 18.3
 
 SET statement_timeout = 0;
@@ -35,6 +35,13 @@ CREATE TABLE public.note_blocks (
     image_url text,
     checked boolean DEFAULT false NOT NULL
 );
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN id SET (pg_attver=35751024);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN note_id SET (pg_attver=35751024);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN type SET (pg_attver=35751024);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN sort_order SET (pg_attver=35751024);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN text_content SET (pg_attver=35751024);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN image_url SET (pg_attver=35751024);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN checked SET (pg_attver=35826504);
 
 
 --
@@ -66,6 +73,10 @@ CREATE TABLE public.note_folders (
     folder_name text NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
+ALTER TABLE ONLY public.note_folders ALTER COLUMN id SET (pg_attver=35833392);
+ALTER TABLE ONLY public.note_folders ALTER COLUMN user_id SET (pg_attver=35833392);
+ALTER TABLE ONLY public.note_folders ALTER COLUMN folder_name SET (pg_attver=35833392);
+ALTER TABLE ONLY public.note_folders ALTER COLUMN create_at SET (pg_attver=35833392);
 
 
 --
@@ -99,6 +110,12 @@ CREATE TABLE public.notes (
     user_id bigint NOT NULL,
     note_folder_id bigint
 );
+ALTER TABLE ONLY public.notes ALTER COLUMN id SET (pg_attver=35731720);
+ALTER TABLE ONLY public.notes ALTER COLUMN title SET (pg_attver=35731720);
+ALTER TABLE ONLY public.notes ALTER COLUMN create_at SET (pg_attver=35731720);
+ALTER TABLE ONLY public.notes ALTER COLUMN update_at SET (pg_attver=35731720);
+ALTER TABLE ONLY public.notes ALTER COLUMN user_id SET (pg_attver=35815832);
+ALTER TABLE ONLY public.notes ALTER COLUMN note_folder_id SET (pg_attver=35855048);
 
 
 --
@@ -129,6 +146,9 @@ CREATE TABLE public.sessions (
     user_id bigint NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
+ALTER TABLE ONLY public.sessions ALTER COLUMN id SET (pg_attver=35799288);
+ALTER TABLE ONLY public.sessions ALTER COLUMN user_id SET (pg_attver=35799288);
+ALTER TABLE ONLY public.sessions ALTER COLUMN create_at SET (pg_attver=35799288);
 
 
 --
@@ -141,6 +161,10 @@ CREATE TABLE public.users (
     password_hash text NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
+ALTER TABLE ONLY public.users ALTER COLUMN id SET (pg_attver=35781600);
+ALTER TABLE ONLY public.users ALTER COLUMN username SET (pg_attver=35781600);
+ALTER TABLE ONLY public.users ALTER COLUMN password_hash SET (pg_attver=35781600);
+ALTER TABLE ONLY public.users ALTER COLUMN create_at SET (pg_attver=35781600);
 
 
 --

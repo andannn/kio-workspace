@@ -1,14 +1,17 @@
 package kio.note
 
 import io.ktor.http.HttpHeaders
+import kio.shared.CURRENT_DATA_SOURCE
+import kio.shared.DataSourceType
+import kio.shared.httpServer
 import kio.async.io.ServerSocket
 import kio.async.io.getEnv
 import kio.http.*
 import kio.note.domain.MockRepositoryImpl
 import kio.note.domain.Repository
 import kio.note.page.noteMainPage
-import kio.note.shared.createPgPool
-import kio.note.shared.loadDbEnv
+import kio.shared.createPgPool
+import kio.shared.loadDbEnv
 import kio.note.util.Env
 import kio.tls.pem
 import kio.tls.withServerTls
@@ -16,7 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
 
-private val DATA_SOURCE = DataSourceType.PRODUCTION
+private val DATA_SOURCE = CURRENT_DATA_SOURCE
 
 suspend fun CoroutineScope.noteApp(serverSocket: ServerSocket) {
     val env = loadEnv()
@@ -54,12 +57,6 @@ suspend fun CoroutineScope.noteApp(serverSocket: ServerSocket) {
             }
         }
     }
-}
-
-private enum class DataSourceType {
-    MOCK,
-    LOCAL_DB,
-    PRODUCTION
 }
 
 private suspend fun CoroutineScope.setupServer(

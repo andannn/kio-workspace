@@ -13,11 +13,10 @@ data class AuthUser(
 
 data class AuthConfig(
     val authBaseUrl: String,
-    val verifyHost: String,
-    val verifyPort: Int,
-    val serviceBaseUrl: String? = null,
+    val serviceBaseUrl: String,
+    val verifyHost: String = "127.0.0.1",
+    val verifyPort: Int = 8082,
     val cookieName: String = "session",
-    val internalToken: String? = null,
     val cacheTtl: Duration = 30.seconds,
 )
 

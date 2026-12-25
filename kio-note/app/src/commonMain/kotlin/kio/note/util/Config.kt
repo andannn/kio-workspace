@@ -1,6 +1,6 @@
 package kio.note.util
 
-import kio.note.shared.DbEnv
+import kio.shared.DbEnv
 
 object Config {
     const val APP_CSS = "/static/app/app.css"

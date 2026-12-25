@@ -6,10 +6,10 @@ import kio.async.poller
 import kio.http.currentLogger
 import kio.http.info
 import kio.http.trace
-import kio.note.shared.UPLOAD_DIR
-import kio.note.shared.fileSink
-import kio.note.shared.imageUrlToLocalPath
-import kio.note.shared.removeFile
+import kio.note.common.UPLOAD_DIR
+import kio.note.common.imageUrlToLocalPath
+import kio.shared.fileSink
+import kio.shared.removeFile
 import kio.note.util.compressImageSourceToWebp
 import kotlinx.coroutines.currentCoroutineContext
 import kio.note.database.NewBlockRecord

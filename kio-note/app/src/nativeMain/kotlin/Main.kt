@@ -1,66 +1,19 @@
 @file:OptIn(ExperimentalForeignApi::class)
 
-import kio.async.poller
 import kio.async.poller.uring.LinuxUring
 import kio.async.runPollEventLoop
 import kio.note.noteApp
-import kotlinx.cinterop.*
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.io.IOException
-import platform.linux.inet_addr
-import platform.posix.*
+import kio.shared.KIO_NOTE_HOST
+import kio.shared.KIO_NOTE_PORT
+import kio.shared.withServerSocket
+import kotlinx.cinterop.ExperimentalForeignApi
+import platform.posix.SIGPIPE
+import platform.posix.SIG_IGN
+import platform.posix.signal
 
-const val HOST_IP = "127.0.0.1"
-const val PORT = 8080
-
-fun main() = runPollEventLoop(LinuxUring()) {
+fun main(): Unit = runPollEventLoop(LinuxUring()) {
     signal(SIGPIPE, SIG_IGN)
-
-    val io = currentCoroutineContext().poller.io
-    val host = HOST_IP
-    val port = PORT
-
-    val serverFd = io.socket(AF_INET, SOCK_STREAM or SOCK_NONBLOCK, 0)
-    if (serverFd < 0) {
-        io.close(serverFd)
-        return@runPollEventLoop
+    withServerSocket(KIO_NOTE_HOST, KIO_NOTE_PORT) { serverSocket ->
+        noteApp(serverSocket)
     }
-
-    val ret = memScoped {
-        val yes = alloc<IntVar> { value = 1 }
-
-        setsockopt(serverFd, SOL_SOCKET, SO_REUSEADDR, yes.ptr, sizeOf<IntVar>().convert()).let {
-            if (it < 0) return@memScoped it
-        }
-
-        val ip = inet_addr(host)
-        if (ip == INADDR_NONE) {
-            throw IOException("invalid IPv4 address: $host")
-        }
-
-        val serverAddr = alloc<sockaddr_in> {
-            sin_family = AF_INET.convert()
-            sin_port = htons(port.convert())
-            sin_addr.s_addr = ip
-        }
-
-        io.bind(serverFd, serverAddr.ptr.reinterpret(), sizeOf<sockaddr_in>().convert()).let {
-            if (it < 0) return@memScoped it
-        }
-        io.listen(serverFd, 128).let {
-            if (it < 0) return@memScoped it
-        }
-
-        println("Listening to $host:$port")
-
-        noteApp(serverFd)
-
-        0
-    }
-
-    if (ret < 0) {
-        println("some error happened: ${strerror(-serverFd)?.toKString()}")
-    }
-
-    io.close(serverFd)
 }

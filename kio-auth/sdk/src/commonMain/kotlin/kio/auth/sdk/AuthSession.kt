@@ -25,12 +25,7 @@ fun AuthSession(
 }
 
 private suspend fun CallContext.respondUnauthorizedRedirect(config: AuthConfig) {
-    val loginBase = config.authBaseUrl.trimEnd('/') + "/login"
-    val loginUrl = if (config.serviceBaseUrl.isNullOrBlank()) {
-        loginBase
-    } else {
-        "$loginBase?redirect=${config.serviceBaseUrl.encodeURLParameter()}"
-    }
+    val loginUrl = "${config.authBaseUrl.trimEnd('/')}/login?redirect=${config.serviceBaseUrl.encodeURLParameter()}"
 
     if (requestHeaders["HX-Request"] == "true") {
         respond(

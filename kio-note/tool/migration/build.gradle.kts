@@ -25,7 +25,7 @@ kotlin {
             implementation(libs.kio.poller.uring)
         }
         commonMain.dependencies {
-            implementation(project(":kio-note:shared"))
+            implementation(project(":kio-note:common"))
             implementation(libs.kio.postgres.connection)
             implementation(libs.kio.io)
         }

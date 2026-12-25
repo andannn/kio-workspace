@@ -1,7 +1,7 @@
-import kio.note.shared.imageUrlToLocalPath
-import kio.note.shared.loadDbEnv
-import kio.note.shared.openPgConnection
-import kio.note.shared.removeFile
+import kio.note.common.imageUrlToLocalPath
+import kio.shared.loadDbEnv
+import kio.shared.openPgConnection
+import kio.shared.removeFile
 import kio.postgres.conn.PgConnection
 import kio.postgres.conn.param
 import kio.postgres.conn.query

@@ -22,13 +22,8 @@ kotlin {
         compilerOptions {
             freeCompilerArgs.set(listOf("-Xcontext-parameters"))
         }
-        jvmMain.dependencies {
-            implementation(libs.kio.poller.select)
-        }
-        linuxMain.dependencies {
-            implementation(libs.kio.poller.uring)
-        }
         commonMain.dependencies {
+            implementation(project(":shared"))
             implementation(project(":kio-auth:sdk"))
             implementation(libs.kio.http)
             implementation(libs.kio.compression)
@@ -37,8 +32,35 @@ kotlin {
             implementation(libs.kio.postgres.connection)
             implementation(libs.kio.io)
         }
+        jvmMain.dependencies {
+            implementation(libs.kio.poller.select)
+        }
+        linuxMain.dependencies {
+            implementation(libs.kio.poller.uring)
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
     }
+}
+
+tasks.register<Sync>("prepareKauthDist") {
+    dependsOn("linkReleaseExecutableLinuxX64")
+
+    val executableDir = layout.buildDirectory.dir("bin/linuxX64/releaseExecutable")
+    val executable = executableDir.map { it.file("app.kexe") }
+
+    doFirst {
+        val file = executable.get().asFile
+        if (!file.isFile) {
+            throw GradleException("no executable: ${file.absolutePath}")
+        }
+    }
+
+    from(executableDir) {
+        include("app.kexe")
+        rename("app.kexe", "kauth")
+    }
+
+    into(layout.buildDirectory.dir("dist/kauth"))
 }

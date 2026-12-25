@@ -1,4 +1,4 @@
-import kio.note.shared.DbEnv
+import kio.shared.DbEnv
 
 internal actual suspend fun recordSchemaTo(
     path: String,

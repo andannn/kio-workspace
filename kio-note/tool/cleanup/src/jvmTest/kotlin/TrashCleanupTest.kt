@@ -2,9 +2,9 @@ import kio.async.poller.select.Select
 import kio.async.runPollEventLoop
 import kio.note.db.dropAllTables
 import kio.note.db.migrations
-import kio.note.shared.UPLOAD_DIR
-import kio.note.shared.loadDbEnv
-import kio.note.shared.openPgConnection
+import kio.note.common.UPLOAD_DIR
+import kio.shared.loadDbEnv
+import kio.shared.openPgConnection
 import kio.postgres.conn.PgConnection
 import kio.postgres.conn.exec
 import kio.postgres.conn.query
