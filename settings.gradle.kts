@@ -1,4 +1,4 @@
-rootProject.name = "kio-note"
+rootProject.name = "kio-workspace"
 
 pluginManagement {
     repositories {
@@ -28,7 +28,11 @@ dependencyResolutionManagement {
     }
 }
 
-include(":app")
-include(":shared")
-include(":tool:cleanup")
-include(":tool:migration")
+include(":kio-note:app")
+include(":kio-note:shared")
+include(":kio-note:tool:cleanup")
+include(":kio-note:tool:migration")
+
+include(":kio-auth:sdk")
+include(":kio-auth:app")
+include(":kio-auth:migration")

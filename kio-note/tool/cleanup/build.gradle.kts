@@ -17,6 +17,7 @@ kotlin {
             }
         }
     }
+
     sourceSets {
         jvmMain.dependencies {
             implementation(libs.kio.poller.select)
@@ -25,19 +26,22 @@ kotlin {
             implementation(libs.kio.poller.uring)
         }
         commonMain.dependencies {
-            implementation(project(":shared"))
+            implementation(project(":kio-note:shared"))
             implementation(libs.kio.postgres.connection)
             implementation(libs.kio.io)
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
         }
     }
 }
 
-tasks.register<Sync>("prepareDBMigrationTool") {
+tasks.register<Sync>("prepareTrashCleanupTool") {
     dependsOn("linkReleaseExecutableLinuxX64")
 
     from(layout.buildDirectory.dir("bin/linuxX64/releaseExecutable")) {
-        include("migration.kexe")
-        rename("migration.kexe", "knote_db_migration")
+        include("cleanup.kexe")
+        rename("cleanup.kexe", "knote_trash_cleanup")
     }
 
     into(layout.buildDirectory.dir("dist/knote"))
