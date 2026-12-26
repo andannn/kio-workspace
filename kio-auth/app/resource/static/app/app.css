@@ -1,0 +1,109 @@
+/* Auth-specific styles (extends /static/shared/base.css) */
+
+body.auth-body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 32px 20px;
+    background: radial-gradient(circle at 50% 10%, #1f2329 0%, var(--bg-primary) 70%);
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 420px;
+    padding: 40px 36px;
+    background: var(--bg-surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+}
+
+.auth-card h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: var(--primary-color);
+    text-align: center;
+}
+
+.auth-card .subtitle {
+    margin: 8px 0 24px;
+    font-size: 14px;
+    color: var(--text-secondary);
+    text-align: center;
+}
+
+.auth-card label {
+    display: block;
+    margin: 16px 0 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.auth-card input[type="text"],
+.auth-card input[type="password"] {
+    width: 100%;
+    min-width: 0;
+    padding: 12px 14px;
+    font: inherit;
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    outline: none;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.auth-card input[type="text"]:focus,
+.auth-card input[type="password"]:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.auth-card button[type="submit"] {
+    width: 100%;
+    margin-top: 22px;
+    padding: 12px 16px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--primary-color);
+    color: #062e6f;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 150ms ease;
+}
+
+.auth-card button[type="submit"]:hover {
+    background: var(--primary-hover);
+}
+
+.auth-card .error {
+    margin: 0 0 14px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--danger-bg);
+    color: var(--danger-color);
+    font-size: 13px;
+}
+
+.auth-card .footer {
+    margin: 20px 0 0;
+    text-align: center;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.auth-card .footer a {
+    color: var(--primary-color);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.auth-card .footer a:hover {
+    text-decoration: underline;
+}

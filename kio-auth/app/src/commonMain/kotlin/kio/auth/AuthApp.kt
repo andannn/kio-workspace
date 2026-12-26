@@ -1,5 +1,6 @@
 package kio.auth
 
+import io.ktor.http.HttpHeaders
 import kio.async.io.ServerSocket
 import kio.shared.CURRENT_DATA_SOURCE
 import kio.shared.DataSourceType
@@ -9,6 +10,7 @@ import kio.http.AsyncLoggingBackEnd
 import kio.http.CallId
 import kio.http.DefaultExceptionHandler
 import kio.http.Route
+import kio.http.staticResource
 import kio.tls.pem
 import kio.tls.withServerTls
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +45,14 @@ suspend fun CoroutineScope.authApp(
                 pool = pool,
                 env = env,
                 cookieSecure = DATA_SOURCE == DataSourceType.PRODUCTION,
+            )
+
+            staticResource(
+                remotePath = "/",
+                basePackage = "resource",
+                configHeaders = {
+                    append(HttpHeaders.CacheControl, "no-cache")
+                },
             )
         }
     }

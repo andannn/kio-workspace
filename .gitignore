@@ -22,3 +22,5 @@ deploy.sh
 keystore.properties
 *.p12
 *.jks
+kio-*/**/resource/static/shared/
+kio-*/**/resource/static/dependencies/

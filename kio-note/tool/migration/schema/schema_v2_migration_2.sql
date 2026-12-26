@@ -34,12 +34,12 @@ CREATE TABLE public.note_blocks (
     text_content text,
     image_url text
 );
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN id SET (pg_attver=35751024);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN note_id SET (pg_attver=35751024);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN type SET (pg_attver=35751024);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN sort_order SET (pg_attver=35751024);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN text_content SET (pg_attver=35751024);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN image_url SET (pg_attver=35751024);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN id SET (pg_attver=35907120);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN note_id SET (pg_attver=35907120);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN type SET (pg_attver=35907120);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN sort_order SET (pg_attver=35907120);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN text_content SET (pg_attver=35907120);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN image_url SET (pg_attver=35907120);
 
 
 --
@@ -72,11 +72,11 @@ CREATE TABLE public.notes (
     update_at timestamp with time zone DEFAULT now() NOT NULL,
     user_id bigint NOT NULL
 );
-ALTER TABLE ONLY public.notes ALTER COLUMN id SET (pg_attver=35731720);
-ALTER TABLE ONLY public.notes ALTER COLUMN title SET (pg_attver=35731720);
-ALTER TABLE ONLY public.notes ALTER COLUMN create_at SET (pg_attver=35731720);
-ALTER TABLE ONLY public.notes ALTER COLUMN update_at SET (pg_attver=35731720);
-ALTER TABLE ONLY public.notes ALTER COLUMN user_id SET (pg_attver=35815832);
+ALTER TABLE ONLY public.notes ALTER COLUMN id SET (pg_attver=35887816);
+ALTER TABLE ONLY public.notes ALTER COLUMN title SET (pg_attver=35887816);
+ALTER TABLE ONLY public.notes ALTER COLUMN create_at SET (pg_attver=35887816);
+ALTER TABLE ONLY public.notes ALTER COLUMN update_at SET (pg_attver=35887816);
+ALTER TABLE ONLY public.notes ALTER COLUMN user_id SET (pg_attver=35971144);
 
 
 --
@@ -107,9 +107,9 @@ CREATE TABLE public.sessions (
     user_id bigint NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.sessions ALTER COLUMN id SET (pg_attver=35799288);
-ALTER TABLE ONLY public.sessions ALTER COLUMN user_id SET (pg_attver=35799288);
-ALTER TABLE ONLY public.sessions ALTER COLUMN create_at SET (pg_attver=35799288);
+ALTER TABLE ONLY public.sessions ALTER COLUMN id SET (pg_attver=35954576);
+ALTER TABLE ONLY public.sessions ALTER COLUMN user_id SET (pg_attver=35954576);
+ALTER TABLE ONLY public.sessions ALTER COLUMN create_at SET (pg_attver=35954576);
 
 
 --
@@ -122,10 +122,10 @@ CREATE TABLE public.users (
     password_hash text NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.users ALTER COLUMN id SET (pg_attver=35781600);
-ALTER TABLE ONLY public.users ALTER COLUMN username SET (pg_attver=35781600);
-ALTER TABLE ONLY public.users ALTER COLUMN password_hash SET (pg_attver=35781600);
-ALTER TABLE ONLY public.users ALTER COLUMN create_at SET (pg_attver=35781600);
+ALTER TABLE ONLY public.users ALTER COLUMN id SET (pg_attver=35936912);
+ALTER TABLE ONLY public.users ALTER COLUMN username SET (pg_attver=35936912);
+ALTER TABLE ONLY public.users ALTER COLUMN password_hash SET (pg_attver=35936912);
+ALTER TABLE ONLY public.users ALTER COLUMN create_at SET (pg_attver=35936912);
 
 
 --

@@ -13,7 +13,7 @@ suspend fun CallContext.authLoginPage(
 ) {
     respondHtml(status = status) {
         authHead("Sign in - Kio Auth")
-        body {
+        body(classes = "auth-body") {
             main(classes = "auth-card") {
                 h1 { +"Sign in" }
                 p(classes = "subtitle") { +"Sign in with your Kio account" }
@@ -74,7 +74,7 @@ suspend fun CallContext.authRegisterPage(
 ) {
     respondHtml(status = status) {
         authHead("Create account - Kio Auth")
-        body {
+        body(classes = "auth-body") {
             main(classes = "auth-card") {
                 h1 { +"Create account" }
                 p(classes = "subtitle") { +"Create a Kio account" }
@@ -142,39 +142,8 @@ private fun TagConsumer<*>.authHead(titleText: String) {
     head {
         meta(charset = "utf-8")
         meta(name = "viewport", content = "width=device-width, initial-scale=1")
+        link(rel = "stylesheet", href = "/static/shared/base.css")
+        link(rel = "stylesheet", href = "/static/app/app.css")
         title { +titleText }
-        style {
-            unsafe {
-                +"""
-                * { box-sizing: border-box; }
-                body {
-                  margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-                  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-                  background: #f6f7f9; color: #1f2937;
-                }
-                .auth-card {
-                  width: 100%; max-width: 380px; background: #fff; padding: 32px;
-                  border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.06);
-                }
-                h1 { margin: 0 0 6px; font-size: 22px; }
-                .subtitle { margin: 0 0 20px; color: #6b7280; font-size: 14px; }
-                label { display: block; margin: 12px 0 6px; font-size: 13px; font-weight: 500; }
-                input[type=text], input[type=password] {
-                  width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px;
-                  font-size: 14px;
-                }
-                button {
-                  width: 100%; margin-top: 20px; padding: 10px 14px; border: 0; border-radius: 8px;
-                  background: #111827; color: #fff; font-size: 14px; font-weight: 500; cursor: pointer;
-                }
-                .error {
-                  padding: 10px 12px; border-radius: 8px; background: #fef2f2; color: #b91c1c;
-                  font-size: 13px; margin: 0 0 12px;
-                }
-                .footer { margin: 18px 0 0; text-align: center; font-size: 13px; color: #6b7280; }
-                .footer a { color: #111827; text-decoration: none; font-weight: 500; }
-                """.trimIndent()
-            }
-        }
     }
 }

@@ -45,6 +45,8 @@ kotlin {
     }
 }
 
+val sharedStaticIncludes = listOf("shared/**", "dependencies/htmx-core/**", "dependencies/highlight/**")
+
 tasks.register<Sync>("prepareKnoteDist") {
     dependsOn("linkReleaseExecutableLinuxX64")
 
@@ -65,8 +67,28 @@ tasks.register<Sync>("prepareKnoteDist") {
     }
 
     from(layout.projectDirectory.dir("resource")) {
+        exclude("static/shared/**", "static/dependencies/**")
         into("resource")
     }
 
+    from(rootProject.file("shared/resource/static")) {
+        include(sharedStaticIncludes)
+        into("resource/static")
+    }
+
     into(layout.buildDirectory.dir("dist/knote"))
+}
+
+val syncSharedResources by tasks.registering(Sync::class) {
+    from(rootProject.file("shared/resource/static")) {
+        include(sharedStaticIncludes)
+    }
+    into(layout.projectDirectory.dir("resource/static"))
+    preserve {
+        include("app/**")
+    }
+}
+
+tasks.configureEach {
+    if (name == "jvmRun") dependsOn(syncSharedResources)
 }

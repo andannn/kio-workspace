@@ -44,6 +44,8 @@ kotlin {
     }
 }
 
+val sharedStaticIncludes = listOf("shared/**")
+
 tasks.register<Sync>("prepareKauthDist") {
     dependsOn("linkReleaseExecutableLinuxX64")
 
@@ -62,5 +64,29 @@ tasks.register<Sync>("prepareKauthDist") {
         rename("app.kexe", "kauth")
     }
 
+    from(layout.projectDirectory.dir("resource")) {
+        exclude("static/shared/**", "static/dependencies/**")
+        into("resource")
+    }
+
+    from(rootProject.file("shared/resource/static")) {
+        include(sharedStaticIncludes)
+        into("resource/static")
+    }
+
     into(layout.buildDirectory.dir("dist/kauth"))
+}
+
+val syncSharedResources by tasks.registering(Sync::class) {
+    from(rootProject.file("shared/resource/static")) {
+        include(sharedStaticIncludes)
+    }
+    into(layout.projectDirectory.dir("resource/static"))
+    preserve {
+        include("app/**")
+    }
+}
+
+tasks.configureEach {
+    if (name == "jvmRun") dependsOn(syncSharedResources)
 }
