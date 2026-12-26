@@ -2,6 +2,7 @@ package kio.chat
 
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.HttpHeaders
+import kio.auth.sdk.requireAuthUser
 import kio.chat.components.roomJoinRequestList
 import kio.chat.database.CreateRoomJoinRequestError
 import kio.chat.domain.Repository
@@ -29,7 +30,7 @@ private suspend fun CallContext.handleCreateJoinRequest() {
         respondJoinResult(HttpStatusCode.BadRequest, "请输入有效的房间 ID。")
         return
     }
-    val (_, error) = repo.createRoomJoinRequest(roomId, requireSession().userId)
+    val (_, error) = repo.createRoomJoinRequest(roomId, requireAuthUser().userId)
     when (error) {
         CreateRoomJoinRequestError.RoomNotExist -> respondJoinResult(HttpStatusCode.NotFound, "聊天室不存在。")
         CreateRoomJoinRequestError.MemberAlreadyInRoom -> respondJoinResult(HttpStatusCode.BadRequest, "你已加入该聊天室。")
@@ -40,7 +41,7 @@ private suspend fun CallContext.handleCreateJoinRequest() {
 
 context(repo: Repository)
 private suspend fun CallContext.handleGetJoinRequests() {
-    val requests = repo.getRoomJoinRequests(requireSession().userId)
+    val requests = repo.getRoomJoinRequests(requireAuthUser().userId)
     respondByContentType(
         status = HttpStatusCode.OK,
         buildJson = { json(requests) },
@@ -55,7 +56,7 @@ private suspend fun CallContext.handleReviewJoinRequest(approve: Boolean) {
         respondJoinResult(HttpStatusCode.BadRequest, "无效的申请 ID。")
         return
     }
-    val userId = requireSession().userId
+    val userId = requireAuthUser().userId
     val handled = if (approve) repo.approveRoomJoinRequest(requestId, userId)
         else repo.rejectRoomJoinRequest(requestId, userId)
     if (!handled) {

@@ -19,6 +19,7 @@ val migrations
         migration12,
         migration13,
         migration14,
+        migration15,
     )
 
 // Test cleanup, matching kio-note. Use only with a dedicated test database.
@@ -366,4 +367,16 @@ CREATE TABLE passkey_challenges (
 
 CREATE INDEX passkey_challenges_expires_at_idx ON passkey_challenges(expires_at);
         """.trimIndent()
+)
+
+private val migration15 = Migration(
+    version = 15,
+    name = "drop_auth_tables_keep_user_projection",
+    sql = """
+        DROP TABLE IF EXISTS passkey_challenges;
+        DROP TABLE IF EXISTS passkey_credentials;
+        DROP TABLE IF EXISTS sessions;
+        ALTER TABLE users DROP COLUMN IF EXISTS password_hash;
+        ALTER TABLE users ALTER COLUMN id DROP DEFAULT;
+    """.trimIndent()
 )

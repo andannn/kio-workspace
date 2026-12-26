@@ -1,9 +1,7 @@
 package kio.chat.page
 
+import kio.auth.sdk.AuthConfig
 import kio.chat.components.roomAsideMenu
-import kio.chat.sessionCookie
-import kio.http.appendCookie
-import kio.http.requestCookies
 import kio.http.CallContext
 import kio.http.respondHtml
 import kio.chat.util.*
@@ -25,18 +23,16 @@ fun TagConsumer<*>.chatHead(title: String) {
     }
 }
 
+context(authConfig: AuthConfig)
 suspend fun CallContext.chatMainPage(roomId: Long? = null) {
-    val sessionId = checkNotNull(requestCookies()["session"])
-    respondHtml(configHeaders = {
-        appendCookie(sessionCookie(sessionId))
-    }) {
+    respondHtml {
         chatHead("Kio Chat")
         body(classes = "app chat-body") {
             aside(classes = "sidebar") {
                 id = "sidebar"
                 attributes["hx-ext"] = "ws"
                 attributes["ws-connect"] = "/events"
-                roomAsideMenu(roomId)
+                roomAsideMenu(roomId, logoutUrl = "${authConfig.authBaseUrl.trimEnd('/')}/logout")
             }
             main(classes = "chat-layout") {
                 id = "room-content"

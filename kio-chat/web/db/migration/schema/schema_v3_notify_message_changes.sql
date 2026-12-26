@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict vvOcXH4HmQ2Z0AjQDUibiEVZe6YrC5LwE33TgqEbk23Sy8Ckvv14A7mHPjbgJoZ
+\restrict BBqtXyRhQgFpcapzhFd91yleNdgnPs7lLLv8ODr677TdnbZQLjawqqAdwSb4Ypj
 
 -- Dumped from database version 17.12 (Debian 17.12-1.pgdg13+1)
 -- Dumped by pg_dump version 18.3
@@ -58,10 +58,10 @@ CREATE TABLE public.messages (
     text text NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.messages ALTER COLUMN id SET (pg_attver=30962432);
-ALTER TABLE ONLY public.messages ALTER COLUMN user_id SET (pg_attver=30962432);
-ALTER TABLE ONLY public.messages ALTER COLUMN text SET (pg_attver=30962432);
-ALTER TABLE ONLY public.messages ALTER COLUMN create_at SET (pg_attver=30962432);
+ALTER TABLE ONLY public.messages ALTER COLUMN id SET (pg_attver=35511680);
+ALTER TABLE ONLY public.messages ALTER COLUMN user_id SET (pg_attver=35511680);
+ALTER TABLE ONLY public.messages ALTER COLUMN text SET (pg_attver=35511680);
+ALTER TABLE ONLY public.messages ALTER COLUMN create_at SET (pg_attver=35511680);
 
 
 --
@@ -92,9 +92,9 @@ CREATE TABLE public.sessions (
     user_id bigint NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.sessions ALTER COLUMN id SET (pg_attver=30932832);
-ALTER TABLE ONLY public.sessions ALTER COLUMN user_id SET (pg_attver=30932832);
-ALTER TABLE ONLY public.sessions ALTER COLUMN create_at SET (pg_attver=30932832);
+ALTER TABLE ONLY public.sessions ALTER COLUMN id SET (pg_attver=35482104);
+ALTER TABLE ONLY public.sessions ALTER COLUMN user_id SET (pg_attver=35482104);
+ALTER TABLE ONLY public.sessions ALTER COLUMN create_at SET (pg_attver=35482104);
 
 
 --
@@ -107,10 +107,10 @@ CREATE TABLE public.users (
     password_hash text NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.users ALTER COLUMN id SET (pg_attver=30915192);
-ALTER TABLE ONLY public.users ALTER COLUMN username SET (pg_attver=30915192);
-ALTER TABLE ONLY public.users ALTER COLUMN password_hash SET (pg_attver=30915192);
-ALTER TABLE ONLY public.users ALTER COLUMN create_at SET (pg_attver=30915192);
+ALTER TABLE ONLY public.users ALTER COLUMN id SET (pg_attver=35464464);
+ALTER TABLE ONLY public.users ALTER COLUMN username SET (pg_attver=35464464);
+ALTER TABLE ONLY public.users ALTER COLUMN password_hash SET (pg_attver=35464464);
+ALTER TABLE ONLY public.users ALTER COLUMN create_at SET (pg_attver=35464464);
 
 
 --
@@ -205,5 +205,5 @@ ALTER TABLE ONLY public.sessions
 -- PostgreSQL database dump complete
 --
 
-\unrestrict vvOcXH4HmQ2Z0AjQDUibiEVZe6YrC5LwE33TgqEbk23Sy8Ckvv14A7mHPjbgJoZ
+\unrestrict BBqtXyRhQgFpcapzhFd91yleNdgnPs7lLLv8ODr677TdnbZQLjawqqAdwSb4Ypj
 

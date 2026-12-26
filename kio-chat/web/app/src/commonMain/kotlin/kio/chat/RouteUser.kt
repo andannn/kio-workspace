@@ -1,5 +1,6 @@
 package kio.chat
 
+import kio.auth.sdk.requireAuthUser
 import kio.chat.components.*
 import kio.chat.domain.MessageEvent
 import kio.chat.domain.Repository
@@ -33,7 +34,7 @@ import kotlin.time.Duration.Companion.seconds
 
 context(repo: Repository)
 internal suspend fun WebsocketContext.handleObserveUserEvent(): Unit = coroutineScope {
-    val myId = requireSession().userId
+    val myId = requireAuthUser().userId
     val isJson = call.requestParameters["format"] == "json"
     currentLogger().info("[voice] WebSocket connected: user=$myId")
 

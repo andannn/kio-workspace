@@ -17,8 +17,10 @@ fun kioProp(key: String, default: String): String =
 
 val kioDataSource = kioProp("kio.dataSource", "PRODUCTION")
 val kioChatPort = kioProp("kio.chat.port", "7879")
+val kioAuthPublicPort = kioProp("kio.auth.publicPort", "8081")
 val baseUrl = if (kioDataSource == "LOCAL_DB") "http://127.0.0.1:$kioChatPort" else "https://kchat.andannn.duckdns.org"
 val baseWsUrl = if (kioDataSource == "LOCAL_DB") "ws://127.0.0.1:$kioChatPort" else "wss://kchat.andannn.duckdns.org"
+val authBaseUrl = if (kioDataSource == "LOCAL_DB") "http://127.0.0.1:$kioAuthPublicPort" else "https://kauth.andannn.duckdns.org"
 
 val keystoreDir = file("../keystore")
 val signingProperties = Properties().apply {
@@ -55,6 +57,7 @@ android {
 
         buildConfigField("String", "BASE_URL", "\"$baseUrl\"")
         buildConfigField("String", "BASE_WS_URL", "\"$baseWsUrl\"")
+        buildConfigField("String", "AUTH_BASE_URL", "\"$authBaseUrl\"")
     }
 
     compileOptions {

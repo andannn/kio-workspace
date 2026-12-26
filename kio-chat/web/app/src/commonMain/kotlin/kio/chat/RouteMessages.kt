@@ -5,6 +5,7 @@ import kio.async.AsyncSource
 import kio.async.buffered
 import kio.async.poller
 import kio.async.readString
+import kio.auth.sdk.requireAuthUser
 import kio.chat.components.*
 import kio.chat.domain.MessageExtra
 import kio.chat.domain.MessagePage
@@ -44,7 +45,7 @@ fun Route.messagesRoute() {
 
 context(repo: Repository)
 private suspend fun CallContext.handleGetMessageHistory() {
-    val userId = requireSession().userId
+    val userId = requireAuthUser().userId
     val beforeId = requestParameters["beforeId"]?.toLongOrNull()?.takeIf { it > 0 }
     if (beforeId == null) {
         respond(HttpStatusCode.BadRequest, "无效的消息编号。")
@@ -68,7 +69,7 @@ private suspend fun CallContext.handleNewTestMessage() {
         return
     }
     val roomId = requireRoomId()
-    repo.recordMessage(requireSession().userId, content, roomId)
+    repo.recordMessage(requireAuthUser().userId, content, roomId)
 
     respond(HttpStatusCode.OK)
 }
@@ -137,7 +138,7 @@ private suspend fun CallContext.handleNewImageMessage() {
 
     val url = "/attachments/image/$fileName"
     val roomId = requireRoomId()
-    val userId = requireSession().userId
+    val userId = requireAuthUser().userId
     val extra = MessageExtra.Image(
         url = url,
         width = width ?: 0,
@@ -226,7 +227,7 @@ private suspend fun CallContext.handleNewVoiceMessage() {
 
     val url = "/attachments/voice/$fileName"
     val roomId = requireRoomId()
-    val userId = requireSession().userId
+    val userId = requireAuthUser().userId
     val extra = MessageExtra.Voice(
         url = url,
         durationMs = resolvedDurationMs,
@@ -299,7 +300,7 @@ private suspend fun CallContext.handleNewFileMessage() {
 
     val url = "/attachments/file/$storageFileName"
     val roomId = requireRoomId()
-    val userId = requireSession().userId
+    val userId = requireAuthUser().userId
     val extra = MessageExtra.File(
         url = url,
         name = displayName,
@@ -362,7 +363,7 @@ context(repo: Repository)
 private suspend fun CallContext.handleGetMessage() {
     val id = messageIdOrRespond() ?: return
     val roomId = requireRoomId()
-    val message = repo.getOwnMessage(requireSession().userId, id, roomId)
+    val message = repo.getOwnMessage(requireAuthUser().userId, id, roomId)
     if (message == null) {
         respond(HttpStatusCode.NotFound)
         return
@@ -374,7 +375,7 @@ context(repo: Repository)
 private suspend fun CallContext.handleGetEditingMessage() {
     val id = messageIdOrRespond() ?: return
     val roomId = requireRoomId()
-    val message = repo.getOwnMessage(requireSession().userId, id, roomId)
+    val message = repo.getOwnMessage(requireAuthUser().userId, id, roomId)
     if (message == null) {
         respond(HttpStatusCode.NotFound)
         return
@@ -393,7 +394,7 @@ private suspend fun CallContext.handleUpdateMessage() {
         return
     }
     val roomId = requireRoomId()
-    if (!repo.updateMessage(requireSession().userId, id, content, roomId)) {
+    if (!repo.updateMessage(requireAuthUser().userId, id, content, roomId)) {
         respond(HttpStatusCode.NotFound)
         return
     }
@@ -404,7 +405,7 @@ context(repo: Repository)
 private suspend fun CallContext.handleDeleteMessage() {
     val id = messageIdOrRespond() ?: return
     val roomId = requireRoomId()
-    if (!repo.deleteMessage(requireSession().userId, id, roomId)) {
+    if (!repo.deleteMessage(requireAuthUser().userId, id, roomId)) {
         respond(HttpStatusCode.NotFound)
         return
     }

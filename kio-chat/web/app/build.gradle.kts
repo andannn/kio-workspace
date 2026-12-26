@@ -24,21 +24,17 @@ kotlin {
         }
         jvmMain.dependencies {
             implementation(libs.kio.poller.select)
-            implementation(libs.cryptography.provider.optimal)
         }
         linuxMain.dependencies {
             implementation(libs.kio.poller.uring)
-            implementation(libs.cryptography.provider.openssl3.api)
         }
         commonMain.dependencies {
             implementation(project(":shared"))
+            implementation(project(":kio-auth:sdk"))
             implementation(project(":kio-chat:domain"))
             implementation(libs.kotlinx.serialization.json)
-            implementation(libs.kotlinx.serialization.cbor)
             implementation(libs.kio.http)
             implementation(libs.kio.compression)
-            implementation(libs.hash.sha2)
-            implementation(libs.cryptography.core)
             implementation(libs.kio.tls)
             implementation(libs.kio.postgres.connection)
             implementation(libs.kio.io)

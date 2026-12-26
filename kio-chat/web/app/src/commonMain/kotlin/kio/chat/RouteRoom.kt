@@ -3,6 +3,8 @@ package kio.chat
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kio.async.readString
+import kio.auth.sdk.AuthConfig
+import kio.auth.sdk.requireAuthUser
 import kio.shared.respondByContentType
 import kio.chat.domain.RoomMembersPage
 import kio.chat.domain.Repository
@@ -32,7 +34,7 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
-context(repo: Repository)
+context(repo: Repository, _: AuthConfig)
 fun Route.roomRoute() {
     route("rooms") {
         post { call -> call.handleCreateRoom() }
@@ -63,7 +65,7 @@ private suspend fun CallContext.handleRoomEvent() {
     val message = request.message
 
     val roomId = requireRoomId()
-    val userId = requireSession().userId
+    val userId = requireAuthUser().userId
     if (message is VoiceCallMessage.PeerSignal && !repo.isRoomMember(roomId, message.recipientUserId)) {
         respond(HttpStatusCode.Forbidden, "目标用户不在该聊天室。")
         return
@@ -89,7 +91,7 @@ private fun RoomId() = CallInterceptor { call, proceed ->
             HttpStatusCode.BadRequest,
             message = "request roomId parameter but get ${call.requestParameters["roomId"]}"
         )
-    } else if (!repo.isRoomMember(noteRoomId, requireSession().userId)) {
+    } else if (!repo.isRoomMember(noteRoomId, requireAuthUser().userId)) {
         call.respond(HttpStatusCode.Forbidden, "无权访问该聊天室。")
     } else {
         withContext(CoroutineRoomId(noteRoomId)) {
@@ -118,7 +120,7 @@ private suspend fun CallContext.handleCreateRoom() {
         )
         return
     }
-    val room = repo.createRoom(requireSession().userId, name)
+    val room = repo.createRoom(requireAuthUser().userId, name)
     respondByContentType(
         status = HttpStatusCode.Created,
         configHeaders = { append("HX-Redirect", "/rooms/${room.id}") },
@@ -129,7 +131,7 @@ private suspend fun CallContext.handleCreateRoom() {
 
 context(repo: Repository)
 private suspend fun CallContext.handleGetRoomList() {
-    val rooms = repo.getRoomList(requireSession().userId)
+    val rooms = repo.getRoomList(requireAuthUser().userId)
     val selectedRoomId = requestParameters["selectedRoomId"]?.toLongOrNull()
     respondByContentType(
         status = HttpStatusCode.OK,
@@ -145,7 +147,7 @@ private suspend fun CallContext.handleGetRoomContent() {
         respond(HttpStatusCode.NotFound, "聊天室不存在。")
         return
     }
-    val isOwner = repo.isRoomOwner(room.id, requireSession().userId)
+    val isOwner = repo.isRoomOwner(room.id, requireAuthUser().userId)
     respondHtml { chatRoomContent(room, isOwner) }
 }
 
@@ -165,7 +167,7 @@ private suspend fun CallContext.handleGetVoiceParticipants() {
 context(repo: Repository)
 private suspend fun CallContext.handleGetRoomMembers() {
     val members = repo.getRoomMembers(requireRoomId())
-    val page = RoomMembersPage(requireSession().userId, members)
+    val page = RoomMembersPage(requireAuthUser().userId, members)
     respondByContentType(
         status = HttpStatusCode.OK,
         buildJson = { json(page) },
@@ -176,7 +178,7 @@ private suspend fun CallContext.handleGetRoomMembers() {
 context(repo: Repository)
 private suspend fun CallContext.handleEditRoomName() {
     val roomId = requireRoomId()
-    if (!repo.isRoomOwner(roomId, requireSession().userId)) {
+    if (!repo.isRoomOwner(roomId, requireAuthUser().userId)) {
         respond(HttpStatusCode.Forbidden, "只有群主可以修改聊天室名称。")
         return
     }
@@ -195,7 +197,7 @@ private suspend fun CallContext.handleCommitRoomName() {
         respond(HttpStatusCode.BadRequest, "给聊天室起个名字吧。")
         return
     }
-    if (!repo.updateRoomName(requireRoomId(), requireSession().userId, name)) {
+    if (!repo.updateRoomName(requireRoomId(), requireAuthUser().userId, name)) {
         respond(HttpStatusCode.Forbidden, "聊天室不存在，或你不是群主。")
         return
     }
@@ -204,7 +206,7 @@ private suspend fun CallContext.handleCommitRoomName() {
 
 context(repo: Repository)
 private suspend fun CallContext.handleDeleteRoom() {
-    if (!repo.deleteRoom(requireRoomId(), requireSession().userId)) {
+    if (!repo.deleteRoom(requireRoomId(), requireAuthUser().userId)) {
         respond(HttpStatusCode.Forbidden, "聊天室不存在，或你不是群主。")
         return
     }

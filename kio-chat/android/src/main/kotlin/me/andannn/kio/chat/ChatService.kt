@@ -128,6 +128,7 @@ data class ApiResult<T>(val value: T?, val error: ApiError?)
 
 private const val BASE_URL = BuildConfig.BASE_URL
 private const val BASE_WS_URL = BuildConfig.BASE_WS_URL
+private const val AUTH_BASE_URL = BuildConfig.AUTH_BASE_URL
 
 fun createHttpClient(): HttpClient =
     HttpClient(OkHttp) {
@@ -168,8 +169,8 @@ fun createHttpClient(): HttpClient =
                     ?: return@handleResponseExceptionWithRequest
 
                 if (
-                    response.status == HttpStatusCode.Found &&
-                    response.headers[HttpHeaders.Location] == "/login"
+                    response.status == HttpStatusCode.Unauthorized ||
+                    (response.status == HttpStatusCode.Found && response.headers[HttpHeaders.Location] == "/login")
                 ) {
                     throw LoginRequiredException()
                 }
@@ -194,7 +195,7 @@ class ChatServiceImpl(
 
     override suspend fun register(userName: String, password: String, confirmPassword: String, nickname: String): ApiResult<Unit> = tryGetResult {
         httpClient.submitForm(
-            url = "/register",
+            url = "$AUTH_BASE_URL/register",
             formParameters = Parameters.build {
                 append("username", userName)
                 append("password", password)
@@ -209,7 +210,7 @@ class ChatServiceImpl(
     override suspend fun login(userName: String, password: String): ApiResult<Unit> {
         return tryGetResult {
             httpClient.submitForm(
-                url = "/login",
+                url = "$AUTH_BASE_URL/login",
                 formParameters = Parameters.build {
                     append("username", userName)
                     append("password", password)
@@ -324,7 +325,7 @@ class ChatServiceImpl(
     }
 
     override suspend fun logout(): ApiResult<Unit> = tryGetResult {
-        httpClient.post("/logout")
+        httpClient.post("$AUTH_BASE_URL/logout")
     }
 
     override suspend fun createRoom(name: String): ApiResult<Room> = tryGetResult {
@@ -442,7 +443,7 @@ class ChatServiceImpl(
     }
 
     override suspend fun getPasskeyRegisterOptions(): ApiResult<String> = tryGetResult {
-        httpClient.post("/auth/passkey/register/options").bodyAsText()
+        httpClient.post("$AUTH_BASE_URL/auth/passkey/register/options").bodyAsText()
     }
 
     override suspend fun verifyPasskeyRegister(
@@ -451,7 +452,7 @@ class ChatServiceImpl(
         label: String,
     ): ApiResult<Unit> = tryGetResult {
         httpClient.submitForm(
-            url = "/auth/passkey/register/verify",
+            url = "$AUTH_BASE_URL/auth/passkey/register/verify",
             formParameters = Parameters.build {
                 append("challenge", challenge)
                 append("responseJson", responseJson)
@@ -465,12 +466,12 @@ class ChatServiceImpl(
     }
 
     override suspend fun getPasskeyLoginOptions(): ApiResult<String> = tryGetResult {
-        httpClient.post("/auth/passkey/login/options").bodyAsText()
+        httpClient.post("$AUTH_BASE_URL/auth/passkey/login/options").bodyAsText()
     }
 
     override suspend fun verifyPasskeyLogin(challenge: String, responseJson: String): ApiResult<Unit> = tryGetResult {
         httpClient.submitForm(
-            url = "/auth/passkey/login/verify",
+            url = "$AUTH_BASE_URL/auth/passkey/login/verify",
             formParameters = Parameters.build {
                 append("challenge", challenge)
                 append("responseJson", responseJson)
@@ -481,11 +482,11 @@ class ChatServiceImpl(
     }
 
     override suspend fun listPasskeys(): ApiResult<List<PasskeyItem>> = tryGetResult {
-        httpClient.get("/auth/passkey/list").body()
+        httpClient.get("$AUTH_BASE_URL/auth/passkey/list").body()
     }
 
     override suspend fun deletePasskey(credentialId: String): ApiResult<Unit> = tryGetResult {
-        httpClient.delete("/auth/passkey/$credentialId")
+        httpClient.delete("$AUTH_BASE_URL/auth/passkey/$credentialId")
     }
 }
 

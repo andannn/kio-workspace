@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 6agn1vpOcqPfmg9o9jbyZk6PJdRluijbZyUCDQ4UVdQufPvVCC5KeXT9S8hgQGv
+\restrict BcH4tWS7McNf0nWn3mjriBaiBnhworTlDjHibCk51ToldSS7Hgrm9s4N9apUFGf
 
 -- Dumped from database version 17.12 (Debian 17.12-1.pgdg13+1)
 -- Dumped by pg_dump version 18.3
@@ -150,13 +150,13 @@ CREATE TABLE public.messages (
     msg_type text DEFAULT 'text'::text NOT NULL,
     extra jsonb
 );
-ALTER TABLE ONLY public.messages ALTER COLUMN id SET (pg_attver=30962432);
-ALTER TABLE ONLY public.messages ALTER COLUMN user_id SET (pg_attver=30962432);
-ALTER TABLE ONLY public.messages ALTER COLUMN text SET (pg_attver=30962432);
-ALTER TABLE ONLY public.messages ALTER COLUMN create_at SET (pg_attver=30962432);
-ALTER TABLE ONLY public.messages ALTER COLUMN room_id SET (pg_attver=31003368);
-ALTER TABLE ONLY public.messages ALTER COLUMN msg_type SET (pg_attver=31090784);
-ALTER TABLE ONLY public.messages ALTER COLUMN extra SET (pg_attver=31092064);
+ALTER TABLE ONLY public.messages ALTER COLUMN id SET (pg_attver=35511680);
+ALTER TABLE ONLY public.messages ALTER COLUMN user_id SET (pg_attver=35511680);
+ALTER TABLE ONLY public.messages ALTER COLUMN text SET (pg_attver=35511680);
+ALTER TABLE ONLY public.messages ALTER COLUMN create_at SET (pg_attver=35511680);
+ALTER TABLE ONLY public.messages ALTER COLUMN room_id SET (pg_attver=35552616);
+ALTER TABLE ONLY public.messages ALTER COLUMN msg_type SET (pg_attver=35640032);
+ALTER TABLE ONLY public.messages ALTER COLUMN extra SET (pg_attver=35641312);
 
 
 --
@@ -187,9 +187,9 @@ CREATE TABLE public.passkey_challenges (
     user_id bigint,
     expires_at timestamp with time zone DEFAULT (now() + '00:05:00'::interval) NOT NULL
 );
-ALTER TABLE ONLY public.passkey_challenges ALTER COLUMN challenge SET (pg_attver=31118272);
-ALTER TABLE ONLY public.passkey_challenges ALTER COLUMN user_id SET (pg_attver=31118272);
-ALTER TABLE ONLY public.passkey_challenges ALTER COLUMN expires_at SET (pg_attver=31118272);
+ALTER TABLE ONLY public.passkey_challenges ALTER COLUMN challenge SET (pg_attver=35667520);
+ALTER TABLE ONLY public.passkey_challenges ALTER COLUMN user_id SET (pg_attver=35667520);
+ALTER TABLE ONLY public.passkey_challenges ALTER COLUMN expires_at SET (pg_attver=35667520);
 
 
 --
@@ -206,14 +206,14 @@ CREATE TABLE public.passkey_credentials (
     create_at timestamp with time zone DEFAULT now() NOT NULL,
     last_used_at timestamp with time zone
 );
-ALTER TABLE ONLY public.passkey_credentials ALTER COLUMN credential_id SET (pg_attver=31094768);
-ALTER TABLE ONLY public.passkey_credentials ALTER COLUMN user_id SET (pg_attver=31094768);
-ALTER TABLE ONLY public.passkey_credentials ALTER COLUMN public_key_x SET (pg_attver=31094768);
-ALTER TABLE ONLY public.passkey_credentials ALTER COLUMN public_key_y SET (pg_attver=31094768);
-ALTER TABLE ONLY public.passkey_credentials ALTER COLUMN sign_count SET (pg_attver=31094768);
-ALTER TABLE ONLY public.passkey_credentials ALTER COLUMN label SET (pg_attver=31094768);
-ALTER TABLE ONLY public.passkey_credentials ALTER COLUMN create_at SET (pg_attver=31094768);
-ALTER TABLE ONLY public.passkey_credentials ALTER COLUMN last_used_at SET (pg_attver=31094768);
+ALTER TABLE ONLY public.passkey_credentials ALTER COLUMN credential_id SET (pg_attver=35644040);
+ALTER TABLE ONLY public.passkey_credentials ALTER COLUMN user_id SET (pg_attver=35644040);
+ALTER TABLE ONLY public.passkey_credentials ALTER COLUMN public_key_x SET (pg_attver=35644040);
+ALTER TABLE ONLY public.passkey_credentials ALTER COLUMN public_key_y SET (pg_attver=35644040);
+ALTER TABLE ONLY public.passkey_credentials ALTER COLUMN sign_count SET (pg_attver=35644040);
+ALTER TABLE ONLY public.passkey_credentials ALTER COLUMN label SET (pg_attver=35644040);
+ALTER TABLE ONLY public.passkey_credentials ALTER COLUMN create_at SET (pg_attver=35644040);
+ALTER TABLE ONLY public.passkey_credentials ALTER COLUMN last_used_at SET (pg_attver=35644040);
 
 
 --
@@ -226,10 +226,10 @@ CREATE TABLE public.room_join_requests (
     user_id bigint NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.room_join_requests ALTER COLUMN id SET (pg_attver=31055992);
-ALTER TABLE ONLY public.room_join_requests ALTER COLUMN room_id SET (pg_attver=31055992);
-ALTER TABLE ONLY public.room_join_requests ALTER COLUMN user_id SET (pg_attver=31055992);
-ALTER TABLE ONLY public.room_join_requests ALTER COLUMN create_at SET (pg_attver=31055992);
+ALTER TABLE ONLY public.room_join_requests ALTER COLUMN id SET (pg_attver=35605240);
+ALTER TABLE ONLY public.room_join_requests ALTER COLUMN room_id SET (pg_attver=35605240);
+ALTER TABLE ONLY public.room_join_requests ALTER COLUMN user_id SET (pg_attver=35605240);
+ALTER TABLE ONLY public.room_join_requests ALTER COLUMN create_at SET (pg_attver=35605240);
 
 
 --
@@ -261,9 +261,9 @@ CREATE TABLE public.room_members (
     role text DEFAULT 'member'::text NOT NULL,
     CONSTRAINT room_members_role_check CHECK ((role = ANY (ARRAY['owner'::text, 'member'::text])))
 );
-ALTER TABLE ONLY public.room_members ALTER COLUMN room_id SET (pg_attver=31016864);
-ALTER TABLE ONLY public.room_members ALTER COLUMN user_id SET (pg_attver=31016864);
-ALTER TABLE ONLY public.room_members ALTER COLUMN role SET (pg_attver=31039720);
+ALTER TABLE ONLY public.room_members ALTER COLUMN room_id SET (pg_attver=35566112);
+ALTER TABLE ONLY public.room_members ALTER COLUMN user_id SET (pg_attver=35566112);
+ALTER TABLE ONLY public.room_members ALTER COLUMN role SET (pg_attver=35588968);
 
 
 --
@@ -275,9 +275,9 @@ CREATE TABLE public.rooms (
     name text NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.rooms ALTER COLUMN id SET (pg_attver=30989840);
-ALTER TABLE ONLY public.rooms ALTER COLUMN name SET (pg_attver=30989840);
-ALTER TABLE ONLY public.rooms ALTER COLUMN create_at SET (pg_attver=30989840);
+ALTER TABLE ONLY public.rooms ALTER COLUMN id SET (pg_attver=35539112);
+ALTER TABLE ONLY public.rooms ALTER COLUMN name SET (pg_attver=35539112);
+ALTER TABLE ONLY public.rooms ALTER COLUMN create_at SET (pg_attver=35539112);
 
 
 --
@@ -308,9 +308,9 @@ CREATE TABLE public.sessions (
     user_id bigint NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.sessions ALTER COLUMN id SET (pg_attver=30932832);
-ALTER TABLE ONLY public.sessions ALTER COLUMN user_id SET (pg_attver=30932832);
-ALTER TABLE ONLY public.sessions ALTER COLUMN create_at SET (pg_attver=30932832);
+ALTER TABLE ONLY public.sessions ALTER COLUMN id SET (pg_attver=35482104);
+ALTER TABLE ONLY public.sessions ALTER COLUMN user_id SET (pg_attver=35482104);
+ALTER TABLE ONLY public.sessions ALTER COLUMN create_at SET (pg_attver=35482104);
 
 
 --
@@ -324,11 +324,11 @@ CREATE TABLE public.users (
     create_at timestamp with time zone DEFAULT now() NOT NULL,
     nickname text NOT NULL
 );
-ALTER TABLE ONLY public.users ALTER COLUMN id SET (pg_attver=30915192);
-ALTER TABLE ONLY public.users ALTER COLUMN username SET (pg_attver=30915192);
-ALTER TABLE ONLY public.users ALTER COLUMN password_hash SET (pg_attver=30915192);
-ALTER TABLE ONLY public.users ALTER COLUMN create_at SET (pg_attver=30915192);
-ALTER TABLE ONLY public.users ALTER COLUMN nickname SET (pg_attver=31089808);
+ALTER TABLE ONLY public.users ALTER COLUMN id SET (pg_attver=35464464);
+ALTER TABLE ONLY public.users ALTER COLUMN username SET (pg_attver=35464464);
+ALTER TABLE ONLY public.users ALTER COLUMN password_hash SET (pg_attver=35464464);
+ALTER TABLE ONLY public.users ALTER COLUMN create_at SET (pg_attver=35464464);
+ALTER TABLE ONLY public.users ALTER COLUMN nickname SET (pg_attver=35639056);
 
 
 --
@@ -597,5 +597,5 @@ ALTER TABLE ONLY public.sessions
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 6agn1vpOcqPfmg9o9jbyZk6PJdRluijbZyUCDQ4UVdQufPvVCC5KeXT9S8hgQGv
+\unrestrict BcH4tWS7McNf0nWn3mjriBaiBnhworTlDjHibCk51ToldSS7Hgrm9s4N9apUFGf
 

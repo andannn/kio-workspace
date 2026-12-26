@@ -27,35 +27,25 @@ import kotlin.time.Duration.Companion.seconds
 abstract class DatabaseTest {
     abstract val pollerFactory: PollerFactory
 
-    // ==========================================
-    // 1. User & Session
-    // ==========================================
-
-    @Test
-    fun userCreateAndQueryTest() = withTestPgDatabase {
-        val user = createUser("userA", "pass", "NicknameA")!!
-        assertEquals("userA", user.username)
-        assertEquals("pass", user.passwordHash)
-        assertEquals("NicknameA", user.nickname)
-        assertEquals(user, getUserByUsername("userA"))
-
-        // Duplicate username should return null
-        val duplicate = createUser("userA", "otherPass")
-        assertNull(duplicate)
+    private suspend fun PgConnection.createTestUser(id: Long, username: String, nickname: String = username): ChatUserEntity {
+        upsertUser(id, username, nickname)
+        return getUserById(id)!!
     }
 
+    // ==========================================
+    // 1. User Projection
+    // ==========================================
+
     @Test
-    fun sessionLifecycleTest() = withTestPgDatabase {
-        val user = createUser("sessionUser", "hash")!!
-        val sessionId = "session_token_123"
+    fun userProjectionUpsertTest() = withTestPgDatabase {
+        val user = createTestUser(101L, "userA", "NicknameA")
+        assertEquals(101L, user.id)
+        assertEquals("userA", user.username)
+        assertEquals("NicknameA", user.nickname)
 
-        assertNull(getUserIdBySessionId(sessionId))
-
-        createSession(user.id, sessionId)
-        assertEquals(user.id, getUserIdBySessionId(sessionId))
-
-        deleteSession(sessionId)
-        assertNull(getUserIdBySessionId(sessionId))
+        upsertUser(101L, "userA", "NicknameB")
+        val updated = getUserById(101L)!!
+        assertEquals("NicknameB", updated.nickname)
     }
 
     // ==========================================
@@ -64,14 +54,14 @@ abstract class DatabaseTest {
 
     @Test
     fun roomLifecycleAndOwnershipTest() = withTestPgDatabase {
-        val owner = createUser("room-owner", "hash")!!
+        val owner = createTestUser(1L, "room-owner")
         val room = createRoomForUser(owner.id, "测试群组")
         assertEquals(room, getRoomById(room.id))
         assertTrue(isRoomMember(room.id, owner.id))
         assertTrue(room.id in getOwnedRoomIds(owner.id))
 
         // Update room name (only owner can update)
-        val other = createUser("other-user", "hash")!!
+        val other = createTestUser(2L, "other-user")
         assertFalse(updateRoomName(room.id, other.id, "偷改名字"))
         assertTrue(updateRoomName(room.id, owner.id, "新群名"))
         assertEquals("新群名", getRoomById(room.id)?.name)
@@ -88,7 +78,7 @@ abstract class DatabaseTest {
 
     @Test
     fun messageListCursorAndIsolationTest() = withTestPgDatabase {
-        val user = createUser("history", "hash")!!
+        val user = createTestUser(1L, "history")
         val room = createRoom("新房间")!!
 
         // Default room messages
@@ -108,8 +98,8 @@ abstract class DatabaseTest {
 
     @Test
     fun messageUpdateDeleteAndPermissionsTest() = withTestPgDatabase {
-        val owner = createUser("owner", "hash")!!
-        val other = createUser("other", "hash")!!
+        val owner = createTestUser(1L, "owner")
+        val other = createTestUser(2L, "other")
         createMessage(owner.id, "original", 1)
         val message = getMessageList(beforeId = null, limit = 50, 1).single()
 
@@ -129,7 +119,7 @@ abstract class DatabaseTest {
 
     @Test
     fun messageNotificationsTest() = withTestPgDatabase {
-        val user = createUser("msg-notify-user", "hash")!!
+        val user = createTestUser(1L, "msg-notify-user")
         val room = createRoom("通知房间")!!
         exec("LISTEN chat_messages")
 
@@ -168,9 +158,9 @@ abstract class DatabaseTest {
 
     @Test
     fun roomJoinRequestLifecycleTest() = withTestPgDatabase {
-        val owner = createUser("request-owner", "hash")!!
-        val applicant = createUser("applicant", "hash")!!
-        val other = createUser("other", "hash")!!
+        val owner = createTestUser(1L, "request-owner")
+        val applicant = createTestUser(2L, "applicant")
+        val other = createTestUser(3L, "other")
         val room = getUserRoomList(owner.id).single()
 
         // Error cases
@@ -209,8 +199,8 @@ abstract class DatabaseTest {
 
     @Test
     fun roomJoinRequestNotificationsTest() = withTestPgDatabase {
-        val owner = createUser("notify-owner", "hash")!!
-        val applicant = createUser("notify-applicant", "hash")!!
+        val owner = createTestUser(1L, "notify-owner")
+        val applicant = createTestUser(2L, "notify-applicant")
         val room = getUserRoomList(owner.id).single()
         exec("LISTEN room_join_requests")
 

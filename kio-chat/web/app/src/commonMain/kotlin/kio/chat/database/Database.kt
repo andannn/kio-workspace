@@ -19,85 +19,28 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-suspend fun PgConnection.createUser(userName: String, passwordHash: String, nickname: String = userName): ChatUserEntity? {
-    val ret: Flow<ChatUserEntity> = query(
+suspend fun PgConnection.upsertUser(id: Long, username: String, nickname: String = username) {
+    exec(
         """
-        INSERT INTO users (
-            username,
-            password_hash,
-            nickname
-        )
+        INSERT INTO users (id, username, nickname)
         VALUES ($1, $2, $3)
-        ON CONFLICT (username) DO NOTHING
-        RETURNING id, username, password_hash, create_at, nickname
+        ON CONFLICT (id) DO UPDATE
+        SET username = EXCLUDED.username,
+            nickname = EXCLUDED.nickname
+        WHERE users.username IS DISTINCT FROM EXCLUDED.username
+           OR users.nickname IS DISTINCT FROM EXCLUDED.nickname
         """.trimIndent()
     ) {
-        param(userName, PostgresTextSerializer)
-        param(passwordHash, PostgresTextSerializer)
+        param(id, PostgresInt8Serializer)
+        param(username, PostgresTextSerializer)
         param(nickname, PostgresTextSerializer)
     }
-    return ret.firstOrNull()
-}
-
-suspend fun PgConnection.createSession(userId: Long, sessionId: String) {
-    val ret = exec(
-        """
-            INSERT INTO sessions(
-                id,
-                user_id
-            )
-            VALUES ($1, $2)
-            """.trimIndent()
-    ) {
-        param(sessionId, PostgresTextSerializer)
-        param(userId, PostgresInt8Serializer)
-    }
-
-    if (ret != "INSERT 0 1") {
-        error("create session failed $ret")
-    }
-}
-
-suspend fun PgConnection.deleteSession(sessionId: String) {
-    exec("DELETE FROM sessions WHERE id = $1") {
-        param(sessionId, PostgresTextSerializer)
-    }
-}
-
-suspend fun PgConnection.getUserIdBySessionId(sessionId: String): Long? {
-    @Serializable
-    class UserId(@SerialName("user_id") val userId: PgInt8)
-
-    return query<UserId>(
-        """
-            SELECT user_id
-            FROM sessions
-            WHERE id = $1
-            LIMIT 1
-            """.trimIndent()
-    ) {
-        param(sessionId, PostgresTextSerializer)
-    }.firstOrNull()?.userId
-}
-
-suspend fun PgConnection.getUserByUsername(userName: String): ChatUserEntity? {
-    val ret: Flow<ChatUserEntity> = query(
-        """
-        SELECT id, username, password_hash, create_at, nickname
-        FROM users
-        WHERE username = $1
-        LIMIT 1
-        """.trimIndent()
-    ) {
-        param(userName, PostgresTextSerializer)
-    }
-    return ret.firstOrNull()
 }
 
 suspend fun PgConnection.getUserById(userId: Long): ChatUserEntity? {
     val ret: Flow<ChatUserEntity> = query(
         """
-        SELECT id, username, password_hash, create_at, nickname
+        SELECT id, username, create_at, nickname
         FROM users
         WHERE id = $1
         LIMIT 1
@@ -106,141 +49,6 @@ suspend fun PgConnection.getUserById(userId: Long): ChatUserEntity? {
         param(userId, PostgresInt8Serializer)
     }
     return ret.firstOrNull()
-}
-
-suspend fun PgConnection.upsertPasskeyCredential(
-    credentialId: String,
-    userId: Long,
-    publicKeyX: String,
-    publicKeyY: String,
-    signCount: Long,
-    label: String = "",
-) {
-    exec(
-        """
-        INSERT INTO passkey_credentials (
-            credential_id,
-            user_id,
-            public_key_x,
-            public_key_y,
-            sign_count,
-            label
-        )
-        VALUES ($1, $2, $3, $4, $5, $6)
-        ON CONFLICT (credential_id) DO UPDATE SET
-            user_id = EXCLUDED.user_id,
-            public_key_x = EXCLUDED.public_key_x,
-            public_key_y = EXCLUDED.public_key_y,
-            sign_count = EXCLUDED.sign_count,
-            label = EXCLUDED.label
-        """.trimIndent()
-    ) {
-        param(credentialId, PostgresTextSerializer)
-        param(userId, PostgresInt8Serializer)
-        param(publicKeyX, PostgresTextSerializer)
-        param(publicKeyY, PostgresTextSerializer)
-        param(signCount, PostgresInt8Serializer)
-        param(label, PostgresTextSerializer)
-    }
-}
-
-suspend fun PgConnection.getPasskeyCredentialById(credentialId: String): PasskeyCredentialEntity? {
-    return query<PasskeyCredentialEntity>(
-        """
-        SELECT credential_id, user_id, public_key_x, public_key_y, sign_count, label, create_at, last_used_at
-        FROM passkey_credentials
-        WHERE credential_id = $1
-        LIMIT 1
-        """.trimIndent()
-    ) {
-        param(credentialId, PostgresTextSerializer)
-    }.firstOrNull()
-}
-
-suspend fun PgConnection.getPasskeyCredentialsByUserId(userId: Long): List<PasskeyCredentialEntity> {
-    return query<PasskeyCredentialEntity>(
-        """
-        SELECT credential_id, user_id, public_key_x, public_key_y, sign_count, label, create_at, last_used_at
-        FROM passkey_credentials
-        WHERE user_id = $1
-        ORDER BY create_at DESC
-        """.trimIndent()
-    ) {
-        param(userId, PostgresInt8Serializer)
-    }.toList()
-}
-
-suspend fun PgConnection.touchPasskeyCredentialUsage(credentialId: String, signCount: Long) {
-    exec(
-        """
-        UPDATE passkey_credentials
-        SET sign_count = $2,
-            last_used_at = NOW()
-        WHERE credential_id = $1
-        """.trimIndent()
-    ) {
-        param(credentialId, PostgresTextSerializer)
-        param(signCount, PostgresInt8Serializer)
-    }
-}
-
-suspend fun PgConnection.deletePasskeyCredential(credentialId: String, userId: Long): Boolean {
-    @Serializable
-    class DeletedRow(@kotlinx.serialization.SerialName("credential_id") val credentialId: PgText)
-
-    val row = query<DeletedRow>(
-        """
-        DELETE FROM passkey_credentials
-        WHERE credential_id = $1 AND user_id = $2
-        RETURNING credential_id
-        """.trimIndent()
-    ) {
-        param(credentialId, PostgresTextSerializer)
-        param(userId, PostgresInt8Serializer)
-    }.firstOrNull()
-    return row != null
-}
-
-suspend fun PgConnection.createPasskeyChallenge(challenge: String, userId: Long?) {
-    exec("DELETE FROM passkey_challenges WHERE expires_at <= NOW()")
-    exec(
-        """
-        INSERT INTO passkey_challenges (challenge, user_id)
-        VALUES ($1, $2)
-        """.trimIndent()
-    ) {
-        param(challenge, PostgresTextSerializer)
-        param(userId, PostgresInt8Serializer.nullable)
-    }
-}
-
-suspend fun PgConnection.consumePasskeyChallenge(challenge: String, expectedUserId: Long? = null): Boolean {
-    @Serializable
-    class ConsumedChallenge(val challenge: PgText)
-
-    val row = if (expectedUserId != null) {
-        query<ConsumedChallenge>(
-            """
-            DELETE FROM passkey_challenges
-            WHERE challenge = $1 AND user_id = $2 AND expires_at > NOW()
-            RETURNING challenge
-            """.trimIndent()
-        ) {
-            param(challenge, PostgresTextSerializer)
-            param(expectedUserId, PostgresInt8Serializer)
-        }.firstOrNull()
-    } else {
-        query<ConsumedChallenge>(
-            """
-            DELETE FROM passkey_challenges
-            WHERE challenge = $1 AND user_id IS NULL AND expires_at > NOW()
-            RETURNING challenge
-            """.trimIndent()
-        ) {
-            param(challenge, PostgresTextSerializer)
-        }.firstOrNull()
-    }
-    return row != null
 }
 
 
@@ -280,8 +88,6 @@ data class ChatMessageWithUserEntity(
     val createAt: PgTimestampTz,
     @SerialName("username")
     val username: PgText,
-    @SerialName("password_hash")
-    val passwordHash: PgText,
     @SerialName("nickname") val nickname: PgText,
     @SerialName("role") val role: PgText? = null,
     @SerialName("msg_type") val msgType: PgText = "text",
@@ -294,7 +100,7 @@ suspend fun PgConnection.getMessageList(beforeId: Long?, limit: Int, roomId: Lon
 
     return query<ChatMessageWithUserEntity>(
         """
-        SELECT m.id, m.room_id, m.user_id, m.text, m.create_at, u.username, u.password_hash, u.nickname, rm.role,
+        SELECT m.id, m.room_id, m.user_id, m.text, m.create_at, u.username, u.nickname, rm.role,
                m.msg_type, m.extra::text AS extra
         FROM messages m
         JOIN users u ON u.id = m.user_id
@@ -311,7 +117,7 @@ suspend fun PgConnection.getMessageList(beforeId: Long?, limit: Int, roomId: Lon
 suspend fun PgConnection.getMessageById(messageId: Long): ChatMessageWithUserEntity? =
     query<ChatMessageWithUserEntity>(
         """
-        SELECT m.id, m.room_id, m.user_id, m.text, m.create_at, u.username, u.password_hash, u.nickname, rm.role,
+        SELECT m.id, m.room_id, m.user_id, m.text, m.create_at, u.username, u.nickname, rm.role,
                m.msg_type, m.extra::text AS extra
         FROM messages m
         JOIN users u ON u.id = m.user_id

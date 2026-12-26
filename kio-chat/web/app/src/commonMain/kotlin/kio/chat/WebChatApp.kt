@@ -3,6 +3,9 @@ package kio.chat
 import io.ktor.http.*
 import kio.async.io.ServerSocket
 import kio.async.io.getEnv
+import kio.auth.sdk.AuthConfig
+import kio.auth.sdk.AuthSession
+import kio.auth.sdk.requireAuthUser
 import kio.chat.domain.Repository
 import kio.chat.page.chatMainPage
 import kio.chat.util.Config
@@ -10,13 +13,13 @@ import kio.chat.util.Env
 import kio.http.*
 import kio.shared.CURRENT_DATA_SOURCE
 import kio.shared.DataSourceType
+import kio.shared.KIO_AUTH_PUBLIC_PORT
+import kio.shared.KIO_CHAT_PORT
 import kio.shared.createPgPool
 import kio.shared.httpServer
 import kio.shared.loadDbEnv
 import kio.tls.pem
 import kio.tls.withServerTls
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.withContext
@@ -26,18 +29,14 @@ private val DATA_SOURCE = CURRENT_DATA_SOURCE
 
 suspend fun CoroutineScope.chatApp(serverSocket: ServerSocket) {
     val env = loadEnv()
+    val authConfig = loadChatAuthConfig(DATA_SOURCE)
 
     setupServer(dataSource = DATA_SOURCE, serverSocket, env) { repo ->
-        context(repo) {
+        context(repo, authConfig) {
             inject(
                 CallId { Uuid.random().toString() },
                 LoggerInterceptor()
             ) {
-                chatLoginRoutes()
-                passkeyAuthPublicRoutes()
-
-                get("/.well-known/assetlinks.json") { call -> call.handleAssetLinks() }
-
                 get("/app/version") { call ->
                     call.respondText(
                         Json.encodeToString(Config.ANDROID_APP_VERSION),
@@ -46,8 +45,7 @@ suspend fun CoroutineScope.chatApp(serverSocket: ServerSocket) {
                     )
                 }
 
-                inject(AuthSession()) {
-                    passkeyAuthProtectedRoutes()
+                inject(AuthSession(authConfig), SyncUserInterceptor(repo)) {
                     get("/") { call -> call.chatMainPage() }
                     roomRoute()
                     websocket("/events") { c -> c.handleObserveUserEvent() }
@@ -132,6 +130,31 @@ private suspend fun CoroutineScope.setupServer(
     }
 }
 
+private fun loadChatAuthConfig(dataSource: DataSourceType): AuthConfig = when (dataSource) {
+    DataSourceType.PRODUCTION -> AuthConfig(
+        authBaseUrl = "https://kauth.andannn.duckdns.org",
+        serviceBaseUrl = "https://kchat.andannn.duckdns.org",
+    )
+
+    DataSourceType.LOCAL_DB -> AuthConfig(
+        authBaseUrl = "http://127.0.0.1:$KIO_AUTH_PUBLIC_PORT",
+        serviceBaseUrl = "http://127.0.0.1:$KIO_CHAT_PORT",
+    )
+}
+
+private fun SyncUserInterceptor(repo: Repository): CallInterceptor {
+    val syncedUsers = mutableMapOf<Long, Pair<String, String>>()
+    return CallInterceptor { context, proceed ->
+        val user = requireAuthUser()
+        val snapshot = user.username to user.nickname
+        if (syncedUsers[user.userId] != snapshot) {
+            repo.upsertUser(user.userId, user.username, user.nickname)
+            syncedUsers[user.userId] = snapshot
+        }
+        proceed(context)
+    }
+}
+
 private fun loadEnv() = Env(
     db = loadDbEnv(defaultDatabase = "kio_chat"),
     tlsCert = getEnv("TLS_CERT") ?: "",
@@ -143,40 +166,4 @@ private fun LoggerInterceptor(): CallInterceptor = CallInterceptor { context, pr
     withContext(CoroutineLogger(newLogger)) {
         proceed(context)
     }
-}
-
-private suspend fun CallContext.handleAssetLinks() {
-    val statements = listOf(
-        AssetLinkStatement(
-            relation = listOf(
-                "delegate_permission/common.handle_all_urls",
-                "delegate_permission/common.get_login_creds",
-            ),
-            target = AssetLinkStatement.AssetLinkTarget(
-                namespace = "android_app",
-                packageName = Config.ANDROID_PACKAGE_NAME,
-                sha256CertFingerprints = Config.ANDROID_SHA256_CERT_FINGERPRINTS,
-            ),
-        )
-    )
-    respondText(
-        Json.encodeToString(statements),
-        contentType = ContentType.Application.Json,
-        configHeaders = { append(HttpHeaders.CacheControl, "public, max-age=3600") },
-    )
-}
-
-@Serializable
-private data class AssetLinkStatement(
-    val relation: List<String>,
-    val target: AssetLinkTarget,
-) {
-    @Serializable
-    data class AssetLinkTarget(
-        val namespace: String,
-        @SerialName("package_name")
-        val packageName: String,
-        @SerialName("sha256_cert_fingerprints")
-        val sha256CertFingerprints: List<String>,
-    )
 }
