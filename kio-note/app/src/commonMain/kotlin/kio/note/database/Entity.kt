@@ -68,28 +68,6 @@ data class NotesEntity(
 )
 
 @Serializable
-data class NoteUserEntity(
-    @SerialName("id")
-    val id: PgInt8,
-    @SerialName("username")
-    val username: PgText,
-    @SerialName("password_hash")
-    val passwordHash: PgText,
-    @SerialName("create_at")
-    val createAt: PgTimestampTz,
-)
-
-@Serializable
-data class NoteSessionEntity(
-    @SerialName("id")
-    val id: PgText,
-    @SerialName("user_id")
-    val userId: PgText,
-    @SerialName("create_at")
-    val createAt: PgTimestampTz,
-)
-
-@Serializable
 data class NoteFolderEntity(
     @SerialName("id")
     val id: PgInt8,

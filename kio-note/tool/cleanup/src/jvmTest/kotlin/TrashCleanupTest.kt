@@ -50,27 +50,24 @@ class TrashCleanupTest {
 
             exec(
                 """
-                with u as (
-                    select id from users where username = 'preset' limit 1
-                ),
-                n_active as (
+                with n_active as (
                     insert into notes(title, user_id, delete_at)
-                    select 'active note', id, null from u
+                    values ('active note', 1, null)
                     returning id
                 ),
                 n_recent as (
                     insert into notes(title, user_id, delete_at)
-                    select 'recent trash', id, now() - interval '12 hours' from u
+                    values ('recent trash', 1, now() - interval '12 hours')
                     returning id
                 ),
                 n_expired as (
                     insert into notes(title, user_id, delete_at)
-                    select 'expired trash', id, now() - interval '2 days' from u
+                    values ('expired trash', 1, now() - interval '2 days')
                     returning id
                 ),
                 n_expired_missing as (
                     insert into notes(title, user_id, delete_at)
-                    select 'expired missing file', id, now() - interval '3 days' from u
+                    values ('expired missing file', 1, now() - interval '3 days')
                     returning id
                 )
                 insert into note_blocks(note_id, type, sort_order, image_url)

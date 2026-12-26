@@ -1,8 +1,6 @@
 package kio.note.page
 
-import kio.http.appendCookie
-import kio.http.requestCookies
-import kio.note.sessionCookie
+import kio.auth.sdk.AuthConfig
 import kio.http.CallContext
 import kio.http.currentLogger
 import kio.http.info
@@ -38,17 +36,15 @@ fun TagConsumer<*>.kNoteHead(title: String) {
     }
 }
 
+context(authConfig: AuthConfig)
 suspend fun CallContext.noteMainPage(noteId: Long? = null) {
     currentLogger().info("respond Main Page: noteId=$noteId")
-    val sessionId = checkNotNull(requestCookies()["session"])
-    respondHtml(configHeaders = {
-        appendCookie(sessionCookie(sessionId))
-    }) {
+    respondHtml {
         kNoteHead("Knote")
 
         body(classes = "app") {
             aside (classes = "sidebar") {
-                noteAsideMenu(noteId)
+                noteAsideMenu(noteId, logoutUrl = "${authConfig.authBaseUrl.trimEnd('/')}/logout")
             }
 
             main(classes = "note-editor") {

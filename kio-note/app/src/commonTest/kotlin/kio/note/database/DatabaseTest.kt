@@ -153,36 +153,6 @@ abstract class DatabaseTest {
     }
 
     @Test
-    fun getUserByUsernameTest() = withTestPgDatabase {
-        val user = createUser("userA", "pass")!!
-        assertEquals("userA", user.username)
-        assertEquals("pass", user.passwordHash)
-        assertEquals(user, getUserByUsername(user.username))
-    }
-
-    @Test
-    fun createUserDuplicatedTest() = withTestPgDatabase {
-        val user1 = createUser("userA", "pass")!!
-        val user2 = createUser("userA", "pass1")
-        assertNull(user2)
-    }
-
-    @Test
-    fun sessionTest() = withTestPgDatabase {
-        val user = createUser(userName = "1", passwordHash = "pas")!!
-        createSession(user.id, "12345")
-        assertEquals(user.id, getUserIdBySessionId("12345"))
-    }
-
-    @Test
-    fun deleteSessionTest() = withTestPgDatabase {
-        val user = createUser("logout-user", "pass")!!
-        createSession(user.id, "current-session")
-        deleteSession("current-session")
-        assertNull(getUserIdBySessionId("current-session"))
-    }
-
-    @Test
     fun changeTextBlockTypeAndContentTest() = withTestPgDatabase {
         val note = createNoteForUser("new note", 1)
         val block1 =  createBlockAfter(1, note.id, "text", null)!!

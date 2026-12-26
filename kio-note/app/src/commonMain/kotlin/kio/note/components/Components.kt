@@ -19,7 +19,7 @@ fun TagConsumer<*>.noteMainContentEmpty() {
     p(classes = "note-editor-empty") { +"Select a note" }
 }
 
-fun TagConsumer<*>.noteAsideMenu(selectedNoteId: Long? = null) {
+fun TagConsumer<*>.noteAsideMenu(selectedNoteId: Long? = null, logoutUrl: String) {
 
     val noteListId = "note-list-items"
 
@@ -87,17 +87,17 @@ fun TagConsumer<*>.noteAsideMenu(selectedNoteId: Long? = null) {
     }
 
     div(classes = "sidebar-footer") {
-        button(classes = "logout-button") {
-            type = ButtonType.button
-            hxPost = "/logout"
-            hxSwap = "none"
-            span(classes = "logout-icon") {
-                attributes["aria-hidden"] = "true"
-                unsafe {
-                    raw("""<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H5v14h4M14 8l4 4-4 4M9 12h9"/></svg>""")
+        form(action = logoutUrl, method = FormMethod.post) {
+            button(classes = "logout-button") {
+                type = ButtonType.submit
+                span(classes = "logout-icon") {
+                    attributes["aria-hidden"] = "true"
+                    unsafe {
+                        raw("""<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H5v14h4M14 8l4 4-4 4M9 12h9"/></svg>""")
+                    }
                 }
+                +"Logout"
             }
-            +"Logout"
         }
     }
 }

@@ -1,13 +1,16 @@
 package kio.note
 
 import io.ktor.http.HttpHeaders
+import kio.auth.sdk.AuthConfig
+import kio.auth.sdk.AuthSession
 import kio.shared.CURRENT_DATA_SOURCE
 import kio.shared.DataSourceType
+import kio.shared.KIO_AUTH_PUBLIC_PORT
+import kio.shared.KIO_NOTE_PORT
 import kio.shared.httpServer
 import kio.async.io.ServerSocket
 import kio.async.io.getEnv
 import kio.http.*
-import kio.note.domain.MockRepositoryImpl
 import kio.note.domain.Repository
 import kio.note.page.noteMainPage
 import kio.shared.createPgPool
@@ -23,17 +26,16 @@ private val DATA_SOURCE = CURRENT_DATA_SOURCE
 
 suspend fun CoroutineScope.noteApp(serverSocket: ServerSocket) {
     val env = loadEnv()
+    val authConfig = loadNoteAuthConfig(DATA_SOURCE)
 
     setupServer(dataSource = DATA_SOURCE, serverSocket, env) { repo ->
-        context(repo) {
+        context(repo, authConfig) {
             inject(
                 CallId { Uuid.random().toString() },
                 DefaultExceptionHandler,
                 LoggerInterceptor(),
             ) {
-                notesLogin()
-
-                inject(AuthSession()) {
+                inject(AuthSession(authConfig)) {
                     get("/") { call -> call.noteMainPage() }
 
                     notesRoute()
@@ -65,15 +67,6 @@ private suspend fun CoroutineScope.setupServer(
     block: suspend Route.(repo: Repository) -> Unit
 ) {
     when (dataSource) {
-        DataSourceType.MOCK -> {
-            httpServer(
-                serverSocket = serverSocket,
-            ) {
-                val repo = MockRepositoryImpl()
-                block(repo)
-            }
-        }
-
         DataSourceType.LOCAL_DB -> {
             val repo = Repository(createPgPool(env.db))
             httpServer(serverSocket = serverSocket) {
@@ -98,6 +91,18 @@ private suspend fun CoroutineScope.setupServer(
             }
         }
     }
+}
+
+private fun loadNoteAuthConfig(dataSource: DataSourceType): AuthConfig = when (dataSource) {
+    DataSourceType.PRODUCTION -> AuthConfig(
+        authBaseUrl = "https://kauth.andannn.duckdns.org",
+        serviceBaseUrl = "https://knote.andannn.duckdns.org",
+    )
+
+    DataSourceType.LOCAL_DB -> AuthConfig(
+        authBaseUrl = "http://127.0.0.1:$KIO_AUTH_PUBLIC_PORT",
+        serviceBaseUrl = "http://127.0.0.1:$KIO_NOTE_PORT",
+    )
 }
 
 private fun loadEnv() = Env(

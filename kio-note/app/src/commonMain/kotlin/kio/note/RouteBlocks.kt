@@ -2,6 +2,7 @@ package kio.note
 
 import io.ktor.http.HttpStatusCode
 import kio.async.AsyncRawSource
+import kio.auth.sdk.requireAuthUser
 import kio.http.CallContext
 import kio.http.CallInterceptor
 import kio.http.Route
@@ -72,7 +73,7 @@ private suspend fun CallContext.handleDeleteBlock() {
     val noteId = requireNoteId()
     val noteBlockId = requireBlockId()
 
-    repo.deleteBlock(userId = requireSession().userId, noteId, noteBlockId)
+    repo.deleteBlock(userId = requireAuthUser().userId, noteId, noteBlockId)
     respond(HttpStatusCode.OK)
 }
 
@@ -87,7 +88,7 @@ private suspend fun CallContext.handleChangeTextBlock() {
         return
     }
 
-    repo.saveTextToTextBlock(userId = requireSession().userId, noteId, noteBlockId, content)
+    repo.saveTextToTextBlock(userId = requireAuthUser().userId, noteId, noteBlockId, content)
     respond(HttpStatusCode.OK)
 }
 
@@ -110,7 +111,7 @@ private suspend fun CallContext.handleUploadImageBlock() {
         respond(HttpStatusCode.BadRequest)
         return
     }
-    val image = repo.saveImageToImageBlock(userId = requireSession().userId, noteId, noteBlockId, imageFileSource)
+    val image = repo.saveImageToImageBlock(userId = requireAuthUser().userId, noteId, noteBlockId, imageFileSource)
 
     if (image == null) {
         respond(HttpStatusCode.BadRequest)
@@ -142,7 +143,7 @@ private suspend fun CallContext.handlePasteImageToTextBlock() {
         return
     }
 
-    val image = repo.saveImageAndChangeBlockTypeToImage(userId = requireSession().userId, noteId, noteBlockId, imageFileSource)
+    val image = repo.saveImageAndChangeBlockTypeToImage(userId = requireAuthUser().userId, noteId, noteBlockId, imageFileSource)
 
     if (image == null) {
         respond(HttpStatusCode.BadRequest, "image save failed")
@@ -173,7 +174,7 @@ private suspend fun CallContext.handleAddBlockAfter() {
     }
 
     val indent = requestParameters["indent"]?.toIntOrNull()?.coerceIn(0, 6) ?: 0
-    val newBlock = repo.addBlockAfter(userId = requireSession().userId, noteId, noteBlockId, blockType, indent)
+    val newBlock = repo.addBlockAfter(userId = requireAuthUser().userId, noteId, noteBlockId, blockType, indent)
     if (newBlock == null) {
         respond(HttpStatusCode.NotFound)
         return
@@ -201,7 +202,7 @@ private suspend fun CallContext.handleImportMarkdownAfter() {
     }
 
     val newBlocks = repo.addBlocksAfter(
-        userId = requireSession().userId,
+        userId = requireAuthUser().userId,
         noteId = noteId,
         blockId = noteBlockId,
         blocks = parsedBlocks,
@@ -223,7 +224,7 @@ private suspend fun CallContext.handleChangeCheckBox() {
     val noteId = requireNoteId()
     val noteBlockId = requireBlockId()
     val checked = receiveFormParameters()["check"].toBoolean()
-    val block = repo.saveCheckedToTaskListItemBlock(userId = requireSession().userId, noteId, noteBlockId, checked)
+    val block = repo.saveCheckedToTaskListItemBlock(userId = requireAuthUser().userId, noteId, noteBlockId, checked)
     if (block == null) {
         respond(HttpStatusCode.NotFound)
         return
@@ -243,7 +244,7 @@ private suspend fun CallContext.handleChangeBlockIndent() {
         return
     }
 
-    val block = repo.saveIndentToBlock(userId = requireSession().userId, noteId, noteBlockId, indent)
+    val block = repo.saveIndentToBlock(userId = requireAuthUser().userId, noteId, noteBlockId, indent)
     if (block == null) {
         respond(HttpStatusCode.NotFound)
         return
@@ -270,7 +271,7 @@ private suspend fun CallContext.handleChangeTextBlockType() {
         return
     }
 
-    val block = repo.updateNoteBlock(userId = requireSession().userId, noteId, noteBlockId, blockType, content, extra)
+    val block = repo.updateNoteBlock(userId = requireAuthUser().userId, noteId, noteBlockId, blockType, content, extra)
     if (block == null) {
         respond(HttpStatusCode.NotFound)
         return

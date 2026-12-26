@@ -55,8 +55,6 @@ private suspend fun CoroutineScope.setupServer(
     block: suspend Route.() -> Unit,
 ) {
     when (dataSource) {
-        DataSourceType.MOCK -> error("MOCK is not supported in kio-auth")
-
         DataSourceType.LOCAL_DB -> {
             httpServer(serverSocket = serverSocket) {
                 block()
