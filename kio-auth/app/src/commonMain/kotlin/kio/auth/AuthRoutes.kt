@@ -5,7 +5,9 @@ import io.ktor.http.Cookie
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.formUrlEncode
+import kio.auth.sdk.AuthUser
 import kio.http.CallContext
 import kio.http.Route
 import kio.http.appendCookie
@@ -27,7 +29,32 @@ fun Route.authPublicRoutes(
     cookieSecure: Boolean = false,
 ) {
     get("/") { call ->
-        call.respond(HttpStatusCode.Found, configHeaders = { append("Location", "/login") })
+        val target = if (call.findSessionUser(pool) != null) "/account" else "/login"
+        call.respond(HttpStatusCode.Found, configHeaders = { append("Location", target) })
+    }
+
+    get("/account") { call ->
+        val user = call.findSessionUser(pool)
+        if (user == null) {
+            val loginLocation = "/login?redirect=${"/account".encodeURLParameter()}"
+            call.respond(HttpStatusCode.Found, configHeaders = { append("Location", loginLocation) })
+            return@get
+        }
+        val passkeys = pool.useConnection { it.getPasskeyCredentialsByUserId(user.userId) }
+        call.authAccountPage(user, passkeys)
+    }
+
+    post("/account/passkeys/{credentialId}/delete") { call ->
+        val user = call.findSessionUser(pool)
+        if (user == null) {
+            call.respond(HttpStatusCode.Found, configHeaders = { append("Location", "/login") })
+            return@post
+        }
+        val credentialId = call.requestParameters["credentialId"]
+        if (!credentialId.isNullOrBlank()) {
+            pool.useConnection { it.deletePasskeyCredential(credentialId, user.userId) }
+        }
+        call.respond(HttpStatusCode.SeeOther, configHeaders = { append("Location", "/account") })
     }
 
     get("/login") { call ->
@@ -154,6 +181,12 @@ private suspend fun CallContext.handleRegister(
 
     val cookie = sessionCookie(sessionId, env.cookieDomain, cookieSecure, maxAge = SESSION_TTL_SECONDS.toInt())
     respondAuthSuccess(cookie = cookie, redirect = redirect)
+}
+
+private suspend fun CallContext.findSessionUser(pool: PgConnectionPool): AuthUser? {
+    val sessionId = requestCookies()["session"]
+    if (sessionId.isNullOrBlank()) return null
+    return pool.useConnection { it.findActiveUserBySessionId(sessionId) }
 }
 
 private suspend fun CallContext.handleLogout(

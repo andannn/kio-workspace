@@ -280,7 +280,7 @@ private class RepositoryImpl(
     private val pgPool: PgConnectionPool,
 ) : Repository {
     override suspend fun createNewNoteForUser(userId: Long): Note {
-        return pgPool.useConnection { it.createNoteForUser("Untitled", userId) }.toNote()
+        return pgPool.useConnection { it.createNoteForUser("无标题笔记", userId) }.toNote()
     }
 
     override suspend fun getAllNoteFolder(userId: Long, excludedFolderIds: List<Long>): List<NoteFolder> {

@@ -9,7 +9,13 @@ import kio.chat.util.*
 import kio.shared.*
 import kotlinx.html.*
 
-fun TagConsumer<*>.roomAsideMenu(selectedRoomId: Long? = null, logoutUrl: String) {
+fun TagConsumer<*>.roomAsideMenu(
+    selectedRoomId: Long? = null,
+    accountUrl: String,
+    logoutUrl: String,
+    nickname: String,
+    username: String? = null,
+) {
     sidebarHeader(title = "Kio Chat") {
         sidebarIconButton(ariaLabel = "加入聊天室") {
             attributes["onclick"] = "document.getElementById('join-room-dialog')?.showModal()"
@@ -35,10 +41,15 @@ fun TagConsumer<*>.roomAsideMenu(selectedRoomId: Long? = null, logoutUrl: String
         }
     }
     footer(classes = "sidebar-footer") {
+        sidebarAccountMenu(
+            nickname = nickname,
+            username = username,
+            accountUrl = accountUrl,
+            logoutUrl = logoutUrl,
+        )
         roomJoinRequestsButton()
         roomJoinRequestsDialog()
         appSidebarFooterLink(href = "/download", label = "下载 Android 客户端")
-        logoutFormButton(logoutUrl = logoutUrl)
     }
 }
 

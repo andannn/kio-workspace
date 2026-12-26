@@ -873,6 +873,10 @@
         padding-top: 8px;
     }
 
+    .sidebar-footer .sidebar-account-menu {
+        width: 100%;
+    }
+
     .sidebar-footer .logout-button {
         width: auto;
         padding: 6px 10px;

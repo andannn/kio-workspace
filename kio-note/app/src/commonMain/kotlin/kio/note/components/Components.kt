@@ -3,6 +3,7 @@ package kio.note.components
 import kio.note.domain.Note
 import kio.note.domain.NoteBlock
 import kio.note.domain.NoteFolder
+import kio.shared.dropdownMenu
 import kio.shared.hxDelete
 import kio.shared.hxGet
 import kio.shared.hxInclude
@@ -13,7 +14,7 @@ import kio.shared.hxSwap
 import kio.shared.hxTarget
 import kio.shared.hxTrigger
 import kio.shared.hxVals
-import kio.shared.logoutFormButton
+import kio.shared.sidebarAccountMenu
 import kio.shared.sideInlineEditorInput
 import kio.shared.sideItemMenu
 import kio.shared.sideMenuItem
@@ -23,15 +24,21 @@ import kio.shared.sidebarIconButton
 import kotlinx.html.*
 
 fun TagConsumer<*>.noteMainContentEmpty() {
-    p(classes = "note-editor-empty") { +"Select a note" }
+    p(classes = "note-editor-empty") { +"请选择一篇笔记" }
 }
 
-fun TagConsumer<*>.noteAsideMenu(selectedNoteId: Long? = null, logoutUrl: String) {
+fun TagConsumer<*>.noteAsideMenu(
+    selectedNoteId: Long? = null,
+    accountUrl: String,
+    logoutUrl: String,
+    nickname: String,
+    username: String? = null,
+) {
 
     val noteListId = "note-list-items"
 
     sidebarHeader(title = "Knote") {
-        sidebarIconButton(ariaLabel = "New Folder") {
+        sidebarIconButton(ariaLabel = "新建文件夹") {
             hxPost = "/notes/folders"
             hxTarget = "#folder_items"
             hxSwap = "afterbegin"
@@ -40,7 +47,7 @@ fun TagConsumer<*>.noteAsideMenu(selectedNoteId: Long? = null, logoutUrl: String
                 raw("""<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M12 10v6"/><path d="M9 13h6"/></svg>""")
             }
         }
-        sidebarIconButton(ariaLabel = "New Note") {
+        sidebarIconButton(ariaLabel = "新建笔记") {
             hxPost = "/notes"
             hxTarget = "#$noteListId"
             hxSwap = "afterbegin"
@@ -64,7 +71,7 @@ fun TagConsumer<*>.noteAsideMenu(selectedNoteId: Long? = null, logoutUrl: String
             hxTarget = "#$nodeFolderId"
 
             div(classes = "section-header") {
-                h2(classes = "section-title") { +"Folders" }
+                h2(classes = "section-title") { +"文件夹" }
                 folderSectionOptionsMenu()
             }
 
@@ -79,7 +86,7 @@ fun TagConsumer<*>.noteAsideMenu(selectedNoteId: Long? = null, logoutUrl: String
             hxTarget = "#$noteListId"
             hxSwap = "innerHTML"
 
-            h2(classes = "section-title") { +"Recent" }
+            h2(classes = "section-title") { +"最近" }
             ul {
                 id = noteListId
             }
@@ -92,7 +99,7 @@ fun TagConsumer<*>.noteAsideMenu(selectedNoteId: Long? = null, logoutUrl: String
             hxTarget = "#$trashListId"
             hxSwap = "innerHTML"
 
-            h2(classes = "section-title") { +"Trash" }
+            h2(classes = "section-title") { +"回收站" }
             ul {
                 id = trashListId
             }
@@ -100,11 +107,12 @@ fun TagConsumer<*>.noteAsideMenu(selectedNoteId: Long? = null, logoutUrl: String
     }
 
     div(classes = "sidebar-footer") {
-        logoutFormButton(logoutUrl = logoutUrl, label = "Logout") {
-            unsafe {
-                raw("""<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H5v14h4M14 8l4 4-4 4M9 12h9"/></svg>""")
-            }
-        }
+        sidebarAccountMenu(
+            nickname = nickname,
+            username = username,
+            accountUrl = accountUrl,
+            logoutUrl = logoutUrl,
+        )
     }
 }
 
@@ -119,7 +127,7 @@ fun TagConsumer<*>.noteFolders(
 
 fun TagConsumer<*>.trashNoteList(notes: List<Note>) {
     if (notes.isEmpty()) {
-        li(classes = "menu-empty") { +"Empty" }
+        li(classes = "menu-empty") { +"暂无内容" }
         return
     }
     notes.forEach { note ->
@@ -132,14 +140,14 @@ fun TagConsumer<*>.trashNoteItem(note: Note) {
         id = "trash-note-${note.id}"
         span(classes = "side-item-link note-item-open") {
             span(classes = "side-item-name") {
-                +(note.title.ifEmpty { "Untitled" })
+                +(note.title.ifEmpty { "无标题笔记" })
             }
         }
         button(classes = "trash-restore-btn", type = ButtonType.button) {
             hxPost = "/notes/${note.id}/restore"
             hxTarget = "closest .trash-note-item"
             hxSwap = "delete"
-            +"Restore"
+            +"恢复"
         }
     }
 }
@@ -149,7 +157,7 @@ fun TagConsumer<*>.folderNameEditor(folder: NoteFolder) {
         sideInlineEditorInput(
             commitUrl = "/notes/folders/${folder.id}/name-commit",
             value = folder.name,
-            ariaLabel = "Folder name",
+            ariaLabel = "文件夹名称",
             hxTarget = "closest .note-folder",
             extraClasses = "note-folder-name-input",
         )
@@ -166,7 +174,7 @@ fun TagConsumer<*>.folderItem(folder: NoteFolder, expanded: Boolean = false) {
 
             ul(classes = "note-folder-notes") {
                 if (folder.notes.isEmpty()) {
-                    li(classes = "note-folder-empty") { +"No notes" }
+                    li(classes = "note-folder-empty") { +"暂无笔记" }
                 } else {
                     folder.notes.forEach { note ->
                         noteItem(note = note, folder = folder)
@@ -222,9 +230,9 @@ fun TagConsumer<*>.noteContent(note: Note, focusTitle: Boolean = false) {
         }
 
         div(classes = "note-header") {
-            textInput(classes = "note-title") {
+            textArea(classes = "note-title") {
+                rows = "1"
                 name = "title"
-                value = note.title
                 hxPatch = "/notes/${note.id}/title"
                 hxTrigger = "input changed delay:500ms"
                 hxSwap = "none"
@@ -234,6 +242,7 @@ fun TagConsumer<*>.noteContent(note: Note, focusTitle: Boolean = false) {
                 if (focusTitle) {
                     attributes["onfocus"] = "this.select(); this.removeAttribute('onfocus')"
                 }
+                +note.title
             }
         }
 
@@ -300,7 +309,7 @@ private fun TagConsumer<*>.emptyNoteBlocks(noteId: Long) {
         hxTarget = "#note-blocks-$noteId"
         hxSwap = "innerHTML"
 
-        +"＋ Add block"
+        +"＋ 添加内容块"
     }
 }
 
@@ -343,7 +352,7 @@ private fun TagConsumer<*>.imageNoteBlock(
                 }
 
                 span(classes = "image-upload-text") {
-                    +"Add image"
+                    +"添加图片"
                 }
             }
         } else {
@@ -369,7 +378,7 @@ private fun TagConsumer<*>.imageNoteBlock(
                         attributes["hx-encoding"] = "multipart/form-data"
                     }
 
-                    +"Replace"
+                    +"替换"
                 }
             }
 
@@ -378,7 +387,7 @@ private fun TagConsumer<*>.imageNoteBlock(
                 hxTarget = "#$blockContainerId"
                 hxSwap = "delete"
 
-                +"Delete"
+                +"删除"
             }
         }
     }
@@ -397,7 +406,7 @@ private fun TagConsumer<*>.taskListItemBlock(
             hxSwap = "none"
 
             checked = block.checked
-            attributes["aria-label"] = "Mark task as completed"
+            attributes["aria-label"] = "标记任务为已完成"
         }
 
         textArea(classes = "text-block text-content task-list-text") {
@@ -463,7 +472,7 @@ private fun TagConsumer<*>.codeNoteBlock(
             setOf("code-block")
         }
         attributes["tabindex"] = "0"
-        attributes["aria-label"] = "Code block"
+        attributes["aria-label"] = "代码块"
         attributes["data-note-id"] = noteId.toString()
         attributes["data-block-id"] = block.blockId.toString()
         attributes["onkeydown"] = "handleTextBlockKeyDown(event, this)"
@@ -472,11 +481,11 @@ private fun TagConsumer<*>.codeNoteBlock(
             button(classes = "block-toolbar-action", type = ButtonType.button) {
                 attributes["onclick"] =
                     "setClipboard(this.closest('.code-block').querySelector('.code-block-preview code'))"
-                +"Copy"
+                +"复制"
             }
             button(classes = "block-toolbar-action", type = ButtonType.button) {
                 attributes["onclick"] = "editCodeBlock(this.closest('.code-block'))"
-                +"Edit"
+                +"编辑"
             }
         }
 
@@ -487,7 +496,7 @@ private fun TagConsumer<*>.codeNoteBlock(
             id = "block-input-${block.blockId}"
             name = "text"
             rows = "3"
-            attributes["aria-label"] = "Code"
+            attributes["aria-label"] = "代码"
             attributes["spellcheck"] = "false"
             attributes["autocapitalize"] = "off"
             attributes["autocomplete"] = "off"
@@ -566,19 +575,19 @@ private fun TagConsumer<*>.tableNoteBlock(
         div(classes = "block-toolbar") {
             button(classes = "block-toolbar-action", type = ButtonType.button) {
                 attributes["onclick"] = "addTableRow(this.closest('.table-block'))"
-                +"+ Row"
+                +"+ 行"
             }
             button(classes = "block-toolbar-action", type = ButtonType.button) {
                 attributes["onclick"] = "addTableCol(this.closest('.table-block'))"
-                +"+ Col"
+                +"+ 列"
             }
             button(classes = "block-toolbar-action", type = ButtonType.button) {
                 attributes["onclick"] = "removeTableRow(this.closest('.table-block'))"
-                +"- Row"
+                +"- 行"
             }
             button(classes = "block-toolbar-action", type = ButtonType.button) {
                 attributes["onclick"] = "removeTableCol(this.closest('.table-block'))"
-                +"- Col"
+                +"- 列"
             }
         }
 
@@ -641,7 +650,7 @@ private fun TagConsumer<*>.textNoteBlock(
         id = "block-input-${block.blockId}"
         this.autoFocus = autoFocus
         if (block is NoteBlock.Text.Content) {
-            placeholder = "Write something..."
+            placeholder = "写点什么..."
         }
 
         rows = "1"
@@ -677,44 +686,43 @@ private val blockTypes = listOf(
 )
 
 private fun TagConsumer<*>.folderSectionOptionsMenu() {
-    details(classes = "menu folder-section-menu") {
-        summary(classes = "menu-trigger") {
-            attributes["aria-label"] = "Folder section options"
+    dropdownMenu(
+        menuClasses = "menu folder-section-menu",
+        trigger = {
+            attributes["aria-label"] = "文件夹选项"
             +"⋯"
-        }
+        },
+    ) {
+        button(classes = "menu-item") {
+            hxPost = "/notes/folders"
+            hxTarget = "#folder_items"
+            hxSwap = "afterbegin"
+            attributes["onclick"] = "closeMenu(this)"
 
-        div(classes = "menu-popup") {
-            button(classes = "menu-item") {
-                hxPost = "/notes/folders"
-                hxTarget = "#folder_items"
-                hxSwap = "afterbegin"
-                attributes["onclick"] = "closeMenu(this)"
-
-                +"New Folder"
-            }
+            +"新建文件夹"
         }
     }
 }
 
 private fun TagConsumer<*>.folderItemOptionsMenu(folderId: Long) {
     sideItemMenu(
-        ariaLabel = "Folder options",
+        ariaLabel = "文件夹操作",
         menuClasses = "menu side-item-menu folder-item-menu",
     ) {
-        sideMenuItem(label = "Edit Name") {
+        sideMenuItem(label = "重命名") {
             hxPost = "/notes/folders/$folderId/name-editing"
             hxTarget = "closest .note-folder"
             hxSwap = "outerHTML"
             attributes["onclick"] = "closeMenu(this)"
         }
 
-        sideMenuLink(href = "/notes/folders/$folderId/export", label = "Export") {
+        sideMenuLink(href = "/notes/folders/$folderId/export", label = "导出") {
             attributes["onclick"] = "closeMenu(this)"
         }
 
         hr {}
 
-        sideMenuItem(label = "Delete", danger = true) {
+        sideMenuItem(label = "删除", danger = true) {
             attributes["onclick"] = "closeMenu(this)"
             hxDelete = "/notes/folders/${folderId}"
             hxTarget = "closest .note-folder"
@@ -725,13 +733,13 @@ private fun TagConsumer<*>.folderItemOptionsMenu(folderId: Long) {
 
 private fun TagConsumer<*>.noteItemOptionsMenu(noteId: Long, folder: NoteFolder?) {
     sideItemMenu(
-        ariaLabel = "Note options",
+        ariaLabel = "笔记操作",
         menuClasses = "menu side-item-menu note-item-menu",
     ) {
-        sideMenuLink(href = "/notes/$noteId/export", label = "Export") {
+        sideMenuLink(href = "/notes/$noteId/export", label = "导出") {
             attributes["onclick"] = "closeMenu(this)"
         }
-        sideMenuItem(label = "Delete", danger = true) {
+        sideMenuItem(label = "删除", danger = true) {
             hxDelete = "/notes/${noteId}"
             hxSwap = "delete"
             hxTarget = "closest .note-item"
@@ -746,15 +754,15 @@ private fun TagConsumer<*>.noteItemOptionsMenu(noteId: Long, folder: NoteFolder?
                     hxTrigger = "click"
                     hxTarget = "next .menu-submenu-content"
                     hxSwap = "innerHTML"
-                    +"Add to Folder ›"
+                    +"移动到文件夹 ›"
                 }
                 div(classes = "menu-submenu-content") {
-                    p(classes = "menu-empty") { +"Loading folders…" }
+                    p(classes = "menu-empty") { +"正在加载文件夹…" }
                 }
                 hr {}
                 button(classes = "menu-item", type = ButtonType.button) {
                     attributes["onclick"] = "this.closest('.menu-submenu').removeAttribute('open')"
-                    +"‹ Back"
+                    +"‹ 返回"
                 }
             }
 
@@ -768,7 +776,7 @@ private fun TagConsumer<*>.noteItemOptionsMenu(noteId: Long, folder: NoteFolder?
                     hxTarget = "closest .note-folder"
                     hxSwap = "outerHTML"
 
-                    +"Remove from folder"
+                    +"移出文件夹"
                 }
             }
         }
@@ -779,62 +787,61 @@ private fun TagConsumer<*>.addBlockMenu(
     noteId: Long,
     blockId: Long
 ) {
-    details(classes = "menu block-menu") {
-        summary(classes = "menu-trigger") {
-            attributes["aria-label"] = "Add block"
+    dropdownMenu(
+        menuClasses = "menu block-menu",
+        trigger = {
+            attributes["aria-label"] = "添加内容块"
             +"+"
+        },
+    ) {
+        blockTypes.forEach { item ->
+            button(classes = "menu-item") {
+                hxPost = "/notes/$noteId/blocks/$blockId/after?type=$item"
+
+                hxTarget = "#$blockContainerId"
+                hxSwap = "afterend"
+                attributes["onclick"] = "closeMenu(this)"
+
+                when (item) {
+                    "h1" -> +"一级标题"
+                    "h2" -> +"二级标题"
+                    "h3" -> +"三级标题"
+                    "h4" -> +"四级标题"
+                    "h5" -> +"五级标题"
+                    "h6" -> +"六级标题"
+                    "text" -> +"正文"
+                    "image" -> +"图片"
+                    "task_list_item" -> +"待办事项"
+                    "bullet_list_item" -> +"无序列表"
+                    "ordered_list_item" -> +"有序列表"
+                    "hr" -> +"分割线"
+                    "quote" -> +"引用"
+                    "table" -> +"表格"
+                }
+            }
         }
 
-        div(classes = "menu-popup") {
-            blockTypes.forEach { item ->
-                button(classes = "menu-item") {
-                    hxPost = "/notes/$noteId/blocks/$blockId/after?type=$item"
+        hr {}
 
-                    hxTarget = "#$blockContainerId"
-                    hxSwap = "afterend"
-                    attributes["onclick"] = "closeMenu(this)"
-
-                    when (item) {
-                        "h1" -> +"H1"
-                        "h2" -> +"H2"
-                        "h3" -> +"H3"
-                        "h4" -> +"H4"
-                        "h5" -> +"H5"
-                        "h6" -> +"H6"
-                        "text" -> +"Text"
-                        "image" -> +"Image"
-                        "task_list_item" -> +"TODO List"
-                        "bullet_list_item" -> +"Bullet List"
-                        "ordered_list_item" -> +"Ordered List"
-                        "hr" -> +"Divider"
-                        "quote" -> +"Quote"
-                        "table" -> +"Table"
-                    }
-                }
+        label(classes = "menu-item") {
+            +"从文件导入 Markdown"
+            input(type = InputType.file) {
+                attributes["accept"] = ".md,text/markdown,text/plain"
+                attributes["style"] = "display: none"
+                attributes["onchange"] = "importMarkdownFromFile(this, $noteId, $blockId)"
             }
+        }
 
-            hr {}
-
-            label(classes = "menu-item") {
-                +"Import Markdown (File)"
-                input(type = InputType.file) {
-                    attributes["accept"] = ".md,text/markdown,text/plain"
-                    attributes["style"] = "display: none"
-                    attributes["onchange"] = "importMarkdownFromFile(this, $noteId, $blockId)"
-                }
-            }
-
-            button(classes = "menu-item", type = ButtonType.button) {
-                attributes["onclick"] = "importMarkdownFromClipboard(this, $noteId, $blockId)"
-                +"Import Markdown (Clipboard)"
-            }
+        button(classes = "menu-item", type = ButtonType.button) {
+            attributes["onclick"] = "importMarkdownFromClipboard(this, $noteId, $blockId)"
+            +"从剪贴板导入 Markdown"
         }
     }
 }
 
 fun TagConsumer<*>.moveTargetFolderList(noteId: Long, folders: List<NoteFolder>) {
     if (folders.isEmpty()) {
-        p(classes = "menu-empty") { +"No available folders" }
+        p(classes = "menu-empty") { +"暂无可用文件夹" }
     } else {
         folders.forEach { folder ->
             button(classes = "menu-item", type = ButtonType.button) {

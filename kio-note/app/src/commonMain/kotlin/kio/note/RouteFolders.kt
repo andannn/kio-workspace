@@ -116,7 +116,7 @@ private suspend fun CallContext.handleEditName() {
 
 context(repo: Repository)
 private suspend fun CallContext.handleNewFolder() {
-    val folder = repo.newFolder(requireAuthUser().userId, "New Folder")
+    val folder = repo.newFolder(requireAuthUser().userId, "新建文件夹")
     respondHtml {
         folderNameEditor(folder)
     }
@@ -134,13 +134,13 @@ context(repo: Repository)
 private suspend fun CallContext.handleExportNoteFolder() {
     val folder = repo.getNoteFolderById(userId = requireAuthUser().userId,requireFolderId())
     if (folder == null) {
-        respond(HttpStatusCode.NotFound, "Folder notfound.")
+        respond(HttpStatusCode.NotFound, "文件夹不存在。")
         return
     }
 
     val notes = folder.notes
     if (notes.isEmpty()) {
-        respond(HttpStatusCode.NotFound, "Folder is empty.")
+        respond(HttpStatusCode.NotFound, "文件夹为空。")
         return
     }
 

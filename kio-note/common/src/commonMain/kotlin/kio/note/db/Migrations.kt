@@ -13,6 +13,7 @@ val migrations get() = listOf(
     migration_6,
     migration_7,
     migration_8,
+    migration_9,
 )
 
 suspend fun PgConnection.dropAllTables() {
@@ -180,5 +181,20 @@ drop constraint if exists fk_notes_user;
 
 alter table note_folders
 drop constraint if exists note_folders_user_id_fkey;
+    """.trimIndent()
+)
+
+val migration_9 = Migration(
+    version = 9,
+    name = "migration_9",
+    sql = """
+drop view if exists active_notes;
+
+alter table notes
+drop column if exists tags;
+
+create or replace view active_notes as
+select * from notes
+where delete_at is null;
     """.trimIndent()
 )

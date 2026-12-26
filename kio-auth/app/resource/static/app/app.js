@@ -90,3 +90,86 @@ window.loginWithPasskey = async function() {
         setPasskeyLoginError("Passkey sign-in failed. Please try again.");
     }
 };
+
+function setPasskeyManageError(msg) {
+    const el = document.getElementById("passkey-manage-error");
+    if (el) el.textContent = msg;
+}
+
+window.registerPasskey = async function() {
+    setPasskeyManageError("");
+    if (!window.PublicKeyCredential || !navigator.credentials) {
+        setPasskeyManageError("当前浏览器不支持 Passkey。");
+        return;
+    }
+
+    const addBtn = document.getElementById("passkey-add-btn");
+    const labelInput = document.getElementById("passkey-label");
+    if (addBtn) addBtn.disabled = true;
+
+    try {
+        const optRes = await fetch("/auth/passkey/register/options", { method: "POST" });
+        if (!optRes.ok) {
+            setPasskeyManageError("无法获取 Passkey 注册参数。");
+            return;
+        }
+        const options = await optRes.json();
+        const publicKey = {
+            challenge: base64UrlToUint8Array(options.challenge),
+            rp: options.rp,
+            user: {
+                id: base64UrlToUint8Array(options.user.id),
+                name: options.user.name,
+                displayName: options.user.displayName,
+            },
+            pubKeyCredParams: options.pubKeyCredParams,
+            timeout: options.timeout,
+            attestation: options.attestation,
+            authenticatorSelection: options.authenticatorSelection,
+            excludeCredentials: (options.excludeCredentials || []).map((c) => ({
+                type: c.type,
+                id: base64UrlToUint8Array(c.id),
+            })),
+        };
+
+        const credential = await navigator.credentials.create({ publicKey });
+        if (!credential) return;
+
+        const payload = {
+            id: credential.id,
+            rawId: bufferToBase64Url(credential.rawId),
+            type: credential.type,
+            response: {
+                clientDataJSON: bufferToBase64Url(credential.response.clientDataJSON),
+                attestationObject: bufferToBase64Url(credential.response.attestationObject),
+            },
+        };
+
+        const label = labelInput ? labelInput.value.trim() : "";
+        const body = new URLSearchParams({
+            challenge: options.challenge,
+            responseJson: JSON.stringify(payload),
+            label,
+        });
+        const verifyRes = await fetch("/auth/passkey/register/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body,
+        });
+        if (!verifyRes.ok) {
+            const msg = await verifyRes.text();
+            setPasskeyManageError(msg || "Passkey 注册失败。");
+            return;
+        }
+
+        window.location.reload();
+    } catch (err) {
+        if (err && (err.name === "AbortError" || err.name === "NotAllowedError")) {
+            return;
+        }
+        console.error("Passkey registration failed", err);
+        setPasskeyManageError("Passkey 注册失败，请重试。");
+    } finally {
+        if (addBtn) addBtn.disabled = false;
+    }
+};

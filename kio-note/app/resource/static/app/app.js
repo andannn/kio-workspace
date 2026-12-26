@@ -6,23 +6,8 @@ function handleAfterSwap() {
 document.addEventListener('htmx:afterSwap', handleAfterSwap)
 document.addEventListener('htmx:oobAfterSwap', handleAfterSwap)
 
-document.addEventListener('click', event => {
-    if (event.target.closest('.menu')) {
-        return
-    }
-
-    document.querySelectorAll('.menu[open]').forEach(closeMenu)
-})
-
-// Also reset submenus when the native details trigger closes the menu.
-document.addEventListener('toggle', event => {
-    if (event.target.matches('.menu') && !event.target.open) {
-        closeMenu(event.target)
-    }
-}, true)
-
 document.addEventListener('paste', event => {
-    const input = event.target.closest("textarea[data-note-id]");
+    const input = event.target.closest("textarea[data-note-id][data-block-id]");
     if (!input || input.value.length !== 0) return
 
     const image = Array.from(event.clipboardData?.items ?? [])
@@ -171,8 +156,10 @@ function deleteBlock(element, noteId, blockId) {
 function handleTitleKeyDown(event, input) {
     if (event.isComposing) return
 
-    if (event.key === 'Enter' && !event.shiftKey) {
+    if (event.key === 'Enter') {
         event.preventDefault()
+
+        if (event.shiftKey) return
 
         const noteId = input.dataset.noteId
 
@@ -380,16 +367,6 @@ function handleNonTextBlockKeyDown(event, input) {
         event.preventDefault()
         deleteBlock(input, noteId, blockId)
     }
-}
-
-function closeMenu(element) {
-    const menu = element.closest('.menu')
-    if (!menu) return
-
-    menu.querySelectorAll('.menu-submenu[open]').forEach(submenu => {
-        submenu.removeAttribute('open')
-    })
-    menu.removeAttribute('open')
 }
 
 function getListIndent(input) {
@@ -754,7 +731,7 @@ async function importMarkdownFromFile(input, noteId, blockId) {
 async function importMarkdownFromClipboard(button, noteId, blockId) {
     closeMenu(button)
     if (!navigator.clipboard?.readText) {
-        alert('Clipboard access is unavailable (requires HTTPS or localhost).')
+        alert('无法访问剪贴板（需要 HTTPS 或 localhost 环境）。')
         return
     }
 
@@ -762,7 +739,7 @@ async function importMarkdownFromClipboard(button, noteId, blockId) {
     try {
         markdown = await navigator.clipboard.readText()
     } catch (err) {
-        alert('Failed to read clipboard: ' + (err?.message || err))
+        alert('读取剪贴板失败：' + (err?.message || err))
         return
     }
 

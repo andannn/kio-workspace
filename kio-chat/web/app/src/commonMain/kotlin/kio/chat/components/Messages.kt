@@ -80,26 +80,26 @@ private fun ARTICLE.messageItem(message: Message, isMine: Boolean, roomId: Long)
             }
         }
         if (isMine) {
-            details(classes = "menu message-menu") {
-                summary(classes = "menu-trigger") {
+            dropdownMenu(
+                menuClasses = "menu message-menu",
+                trigger = {
                     attributes["aria-label"] = "消息操作"
                     +"⋯"
+                },
+            ) {
+                if (message.extra == null) {
+                    button(type = ButtonType.button, classes = "menu-item") {
+                        hxGet = "/rooms/$roomId/messages/${message.id}/editor"
+                        hxTarget = "closest article"
+                        hxSwap = "outerHTML"
+                        +"编辑"
+                    }
                 }
-                div(classes = "menu-popup") {
-                    if (message.extra == null) {
-                        button(type = ButtonType.button, classes = "menu-item") {
-                            hxGet = "/rooms/$roomId/messages/${message.id}/editor"
-                            hxTarget = "closest article"
-                            hxSwap = "outerHTML"
-                            +"编辑"
-                        }
-                    }
-                    button(type = ButtonType.button, classes = "menu-item menu-item-danger") {
-                        hxDelete = "/rooms/$roomId/messages/${message.id}"
-                        hxSwap = "none"
-                        hxConfirm = "确定删除这条消息吗？此操作无法撤销。"
-                        +"删除"
-                    }
+                button(type = ButtonType.button, classes = "menu-item menu-item-danger") {
+                    hxDelete = "/rooms/$roomId/messages/${message.id}"
+                    hxSwap = "none"
+                    hxConfirm = "确定删除这条消息吗？此操作无法撤销。"
+                    +"删除"
                 }
             }
         }

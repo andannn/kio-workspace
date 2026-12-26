@@ -203,6 +203,7 @@ hr {
     padding: 0;
     resize: none;
     overflow: hidden;
+    field-sizing: content;
     border: 0;
     border-radius: 4px;
     outline: 1px solid transparent;

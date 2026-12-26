@@ -1,6 +1,7 @@
 package kio.note.page
 
 import kio.auth.sdk.AuthConfig
+import kio.auth.sdk.requireAuthUser
 import kio.http.CallContext
 import kio.http.currentLogger
 import kio.http.info
@@ -15,6 +16,7 @@ import kio.shared.hxSwap
 import kio.shared.hxTarget
 import kio.shared.hxTrigger
 import kio.shared.kioHead
+import kio.shared.sidebarToggle
 import kotlinx.coroutines.delay
 import kotlinx.html.*
 import kotlinx.html.head
@@ -34,13 +36,21 @@ fun TagConsumer<*>.kNoteHead(title: String) {
 
 context(authConfig: AuthConfig)
 suspend fun CallContext.noteMainPage(noteId: Long? = null) {
+    val authUser = requireAuthUser()
     currentLogger().info("respond Main Page: noteId=$noteId")
     respondHtml {
         kNoteHead("Knote")
 
         body(classes = "app") {
+            sidebarToggle()
             aside (classes = "sidebar") {
-                noteAsideMenu(noteId, logoutUrl = "${authConfig.authBaseUrl.trimEnd('/')}/logout")
+                noteAsideMenu(
+                    noteId,
+                    accountUrl = "${authConfig.authBaseUrl.trimEnd('/')}/account",
+                    logoutUrl = "${authConfig.authBaseUrl.trimEnd('/')}/logout",
+                    nickname = authUser.nickname,
+                    username = authUser.username,
+                )
             }
 
             main(classes = "note-editor") {

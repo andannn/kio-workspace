@@ -2,6 +2,7 @@ package kio.auth
 
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodeURLParameter
+import kio.auth.sdk.AuthUser
 import kio.http.CallContext
 import kio.http.respondHtml
 import kio.shared.kioHead
@@ -160,6 +161,101 @@ suspend fun CallContext.authRegisterPage(
                 p(classes = "footer") {
                     +"Already have an account? "
                     a(href = loginHref) { +"Sign in" }
+                }
+            }
+        }
+    }
+}
+
+suspend fun CallContext.authAccountPage(
+    user: AuthUser,
+    passkeys: List<PasskeyCredentialEntity>,
+) {
+    respondHtml(status = HttpStatusCode.OK) {
+        authHead("账号管理 - Kio Auth")
+        body(classes = "settings-page") {
+            main(classes = "settings-container") {
+                header(classes = "settings-header") {
+                    h1 { +"账号管理" }
+                    p(classes = "settings-subtitle") { +"管理你的 Kio 账号" }
+                }
+
+                section(classes = "settings-group") {
+                    h2(classes = "settings-group-title") { +"基本信息" }
+                    div(classes = "settings-list") {
+                        div(classes = "settings-row") {
+                            div(classes = "settings-row-content") {
+                                span(classes = "settings-row-title") { +"昵称" }
+                            }
+                            span(classes = "settings-row-value") { +user.nickname }
+                        }
+                        div(classes = "settings-row") {
+                            div(classes = "settings-row-content") {
+                                span(classes = "settings-row-title") { +"用户名" }
+                            }
+                            span(classes = "settings-row-value") { +"@${user.username}" }
+                        }
+                    }
+                }
+
+                section(classes = "settings-group") {
+                    div(classes = "settings-group-header") {
+                        h2(classes = "settings-group-title") { +"Passkey" }
+                    }
+                    div(classes = "settings-list") {
+                        div(classes = "settings-row settings-row-add") {
+                            input(type = InputType.text, classes = "app-input settings-inline-input") {
+                                id = "passkey-label"
+                                placeholder = "Passkey 名称（可选）"
+                                maxLength = "64"
+                            }
+                            secondaryButton(label = "添加 Passkey", extraClasses = "settings-action-btn") {
+                                id = "passkey-add-btn"
+                                attributes["onclick"] = "window.registerPasskey()"
+                            }
+                        }
+                        if (passkeys.isEmpty()) {
+                            div(classes = "settings-row") {
+                                span(classes = "settings-row-desc") { +"暂无已注册的 Passkey" }
+                            }
+                        } else {
+                            for (pk in passkeys) {
+                                val metaParts = buildList {
+                                    add("创建于 ${pk.createdAt.toString().take(10)}")
+                                    pk.lastUsedAt?.let { add("最近使用 ${it.toString().take(10)}") }
+                                }
+                                div(classes = "settings-row") {
+                                    div(classes = "settings-row-content") {
+                                        span(classes = "settings-row-title") {
+                                            +(pk.label.ifBlank { "Passkey" })
+                                        }
+                                        span(classes = "settings-row-desc") {
+                                            +metaParts.joinToString(" · ")
+                                        }
+                                    }
+                                    form(
+                                        action = "/account/passkeys/${pk.credentialId.encodeURLParameter()}/delete",
+                                        method = FormMethod.post,
+                                    ) {
+                                        button(type = ButtonType.submit, classes = "settings-danger-btn") {
+                                            +"删除"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    p(classes = "app-error") { id = "passkey-manage-error" }
+                }
+
+                section(classes = "settings-group") {
+                    div(classes = "settings-list") {
+                        form(action = "/logout", method = FormMethod.post) {
+                            button(type = ButtonType.submit, classes = "settings-row settings-row-button settings-row-danger") {
+                                +"退出登录"
+                            }
+                        }
+                    }
                 }
             }
         }

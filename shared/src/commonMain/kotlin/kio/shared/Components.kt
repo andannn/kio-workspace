@@ -14,6 +14,7 @@ fun TagConsumer<*>.kioHead(
         for (src in scripts) {
             script(src = src) {}
         }
+        script(src = "/static/shared/base.js") { attributes["defer"] = "defer" }
         for (src in deferScripts) {
             script(src = src) { attributes["defer"] = "defer" }
         }
@@ -55,6 +56,47 @@ fun TagConsumer<*>.appDialog(
     }
 }
 
+fun TagConsumer<*>.sidebarAccountMenu(
+    nickname: String,
+    username: String? = null,
+    accountUrl: String? = null,
+    logoutUrl: String,
+) {
+    val displayName = nickname.ifBlank { username.orEmpty() }
+    val avatarText = displayName.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+    dropdownMenu(
+        menuClasses = "menu sidebar-account-menu",
+        triggerClasses = "sidebar-account",
+        trigger = {
+            attributes["aria-label"] = "账号菜单"
+            span(classes = "sidebar-account-avatar") {
+                attributes["aria-hidden"] = "true"
+                +avatarText
+            }
+            div(classes = "sidebar-account-meta") {
+                span(classes = "sidebar-account-name") {
+                    +displayName
+                }
+                if (!username.isNullOrBlank() && username != displayName) {
+                    span(classes = "sidebar-account-username") {
+                        +"@$username"
+                    }
+                }
+            }
+        },
+    ) {
+        if (!accountUrl.isNullOrBlank()) {
+            sideMenuLink(href = accountUrl, label = "账号管理")
+            hr {}
+        }
+        form(action = logoutUrl, method = FormMethod.post) {
+            button(type = ButtonType.submit, classes = "menu-item menu-item-danger") {
+                +"退出登录"
+            }
+        }
+    }
+}
+
 fun TagConsumer<*>.logoutFormButton(
     logoutUrl: String,
     label: String = "退出登录",
@@ -79,6 +121,20 @@ fun TagConsumer<*>.appSidebarFooterLink(
 ) {
     a(href = href, classes = "logout-button") {
         +label
+    }
+}
+
+fun TagConsumer<*>.sidebarToggle() {
+    input(type = InputType.checkBox, classes = "sidebar-toggle-input") {
+        id = "sidebar-toggle"
+        attributes["aria-hidden"] = "true"
+    }
+    label(classes = "sidebar-toggle") {
+        htmlFor = "sidebar-toggle"
+        attributes["aria-label"] = "切换侧边栏"
+        unsafe {
+            raw("""<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>""")
+        }
     }
 }
 
@@ -108,20 +164,44 @@ fun DIV.sidebarIconButton(
     }
 }
 
+fun TagConsumer<*>.dropdownMenu(
+    menuClasses: String = "menu",
+    triggerClasses: String = "menu-trigger",
+    popupClasses: String = "menu-popup",
+    trigger: SUMMARY.() -> Unit,
+    content: DIV.() -> Unit,
+) {
+    details(classes = menuClasses) {
+        summary(classes = triggerClasses) {
+            trigger()
+        }
+        div(classes = popupClasses) {
+            content()
+        }
+    }
+}
+
+fun FlowContent.dropdownMenu(
+    menuClasses: String = "menu",
+    triggerClasses: String = "menu-trigger",
+    popupClasses: String = "menu-popup",
+    trigger: SUMMARY.() -> Unit,
+    content: DIV.() -> Unit,
+) = consumer.dropdownMenu(menuClasses, triggerClasses, popupClasses, trigger, content)
+
 fun TagConsumer<*>.sideItemMenu(
     ariaLabel: String = "选项",
     menuClasses: String = "menu side-item-menu",
     items: DIV.() -> Unit,
 ) {
-    details(classes = menuClasses) {
-        summary(classes = "menu-trigger") {
+    dropdownMenu(
+        menuClasses = menuClasses,
+        trigger = {
             attributes["aria-label"] = ariaLabel
             +"⋯"
-        }
-        div(classes = "menu-popup") {
-            items()
-        }
-    }
+        },
+        content = items,
+    )
 }
 
 fun DIV.sideMenuItem(
@@ -207,7 +287,7 @@ fun FlowContent.sideInlineEditorInput(
             attributes["onfocus"] = "this.select(); this.removeAttribute('onfocus')"
         }
         hxPost = commitUrl
-        hxTrigger = "keydown[key=='Enter' && !isComposing], blur changed"
+        hxTrigger = "keydown[key=='Enter' && !isComposing], blur"
         this.hxTarget = hxTarget
         this.hxSwap = hxSwap
         attributes["hx-sync"] = "this:drop"
