@@ -1478,3 +1478,124 @@
         padding: 10px 12px;
     }
 }
+
+/* ==========================================================================
+   Download Page
+   ========================================================================== */
+
+.download-page {
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0;
+    padding: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+}
+
+.download-card {
+    width: 100%;
+    max-width: 420px;
+    padding: 32px 28px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    background: var(--bg-secondary);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+    text-align: center;
+}
+
+.download-badge {
+    display: inline-block;
+    margin-bottom: 14px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--primary-container);
+    color: var(--on-primary-container);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.download-title {
+    margin: 0 0 8px;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.download-subtitle {
+    margin: 0 0 18px;
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+}
+
+.download-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 24px;
+    padding: 6px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.download-meta-dot {
+    color: var(--text-muted);
+}
+
+.download-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.download-primary-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 12px 18px;
+    border-radius: var(--radius-md);
+    background: var(--primary-color);
+    color: #0b192e;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 120ms ease;
+}
+
+.download-primary-btn:hover {
+    background: var(--primary-hover);
+}
+
+.download-secondary-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 10px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    color: var(--text-secondary);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background 120ms ease, color 120ms ease;
+}
+
+.download-secondary-link:hover {
+    background: var(--hover-bg);
+    color: var(--text-primary);
+}
+
+.download-note {
+    margin: 20px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-muted);
+}

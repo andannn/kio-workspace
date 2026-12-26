@@ -7,6 +7,7 @@ import kio.auth.sdk.AuthConfig
 import kio.auth.sdk.AuthSession
 import kio.auth.sdk.requireAuthUser
 import kio.chat.domain.Repository
+import kio.chat.page.chatDownloadPage
 import kio.chat.page.chatMainPage
 import kio.chat.util.Config
 import kio.chat.util.Env
@@ -37,6 +38,8 @@ suspend fun CoroutineScope.chatApp(serverSocket: ServerSocket) {
                 CallId { Uuid.random().toString() },
                 LoggerInterceptor()
             ) {
+                get("/download") { call -> call.chatDownloadPage() }
+
                 get("/app/version") { call ->
                     call.respondText(
                         Json.encodeToString(Config.ANDROID_APP_VERSION),

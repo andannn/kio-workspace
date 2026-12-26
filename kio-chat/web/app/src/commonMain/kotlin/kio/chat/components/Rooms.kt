@@ -46,6 +46,9 @@ fun TagConsumer<*>.roomAsideMenu(selectedRoomId: Long? = null, logoutUrl: String
     footer(classes = "sidebar-footer") {
         roomJoinRequestsButton()
         roomJoinRequestsDialog()
+        a(href = "/download", classes = "logout-button") {
+            +"下载 Android 客户端"
+        }
         form(action = logoutUrl, method = FormMethod.post) {
             button(type = ButtonType.submit, classes = "logout-button") {
                 +"退出登录"
