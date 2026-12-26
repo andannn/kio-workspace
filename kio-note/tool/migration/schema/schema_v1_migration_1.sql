@@ -34,12 +34,12 @@ CREATE TABLE public.note_blocks (
     text_content text,
     image_url text
 );
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN id SET (pg_attver=30938280);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN note_id SET (pg_attver=30938280);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN type SET (pg_attver=30938280);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN sort_order SET (pg_attver=30938280);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN text_content SET (pg_attver=30938280);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN image_url SET (pg_attver=30938280);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN id SET (pg_attver=40410616);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN note_id SET (pg_attver=40410616);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN type SET (pg_attver=40410616);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN sort_order SET (pg_attver=40410616);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN text_content SET (pg_attver=40410616);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN image_url SET (pg_attver=40410616);
 
 
 --
@@ -71,10 +71,10 @@ CREATE TABLE public.notes (
     create_at timestamp with time zone DEFAULT now() NOT NULL,
     update_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.notes ALTER COLUMN id SET (pg_attver=30919000);
-ALTER TABLE ONLY public.notes ALTER COLUMN title SET (pg_attver=30919000);
-ALTER TABLE ONLY public.notes ALTER COLUMN create_at SET (pg_attver=30919000);
-ALTER TABLE ONLY public.notes ALTER COLUMN update_at SET (pg_attver=30919000);
+ALTER TABLE ONLY public.notes ALTER COLUMN id SET (pg_attver=40391336);
+ALTER TABLE ONLY public.notes ALTER COLUMN title SET (pg_attver=40391336);
+ALTER TABLE ONLY public.notes ALTER COLUMN create_at SET (pg_attver=40391336);
+ALTER TABLE ONLY public.notes ALTER COLUMN update_at SET (pg_attver=40391336);
 
 
 --

@@ -128,13 +128,12 @@ fun TagConsumer<*>.messageEditor(message: Message, roomId: Long) {
                 +message.text
             }
             div(classes = "message-edit-actions") {
-                button(type = ButtonType.button) {
+                secondaryButton(label = "取消") {
                     hxGet = "/rooms/$roomId/messages/${message.id}"
                     hxTarget = "closest article"
                     hxSwap = "outerHTML"
-                    +"取消"
                 }
-                button(type = ButtonType.submit) { +"保存" }
+                primaryButton(label = "保存", type = ButtonType.submit)
             }
         }
     }

@@ -1,47 +1,9 @@
 /* Chat-specific styles (extends /static/shared/base.css) */
 
-/* 主聊天布局 */
-.chat-body {
-    display: flex;
-    height: 100vh;
-    height: 100dvh;
-    overflow: hidden;
-    background: var(--bg-primary);
-}
-
-/* 侧边栏 */
-.sidebar {
-    display: flex;
-    flex-direction: column;
-    flex: 0 0 var(--sidebar-width);
-    min-height: 0;
-    padding: 18px 12px;
-    border-right: 1px solid var(--border-color);
-    background: var(--bg-secondary);
-}
-
 /* 聊天室编辑器 */
 
 .room-item-editing {
-    padding: 4px;
     background: var(--bg-surface-hover);
-}
-
-.room-name-input {
-    width: 100%;
-    min-width: 0;
-    padding: 8px 10px;
-    border: 1px solid var(--primary-color);
-    border-radius: var(--radius-sm);
-    background: var(--bg-primary);
-    color: var(--text-primary);
-    font: inherit;
-    font-size: 14px;
-}
-
-.room-name-input:focus {
-    outline: none;
-    box-shadow: 0 0 0 2px rgba(168, 199, 250, 0.3);
 }
 
 #room-list-items:empty::before {
@@ -196,6 +158,10 @@
     padding: 8px 24px;
     border-bottom: 1px solid var(--border-color);
     background: rgba(0, 74, 119, 0.15);
+}
+
+.voice-participants:has(.voice-participants-list:empty) {
+    display: none;
 }
 
 .voice-participants-header {
@@ -566,22 +532,11 @@
     margin-top: 10px;
 }
 
-.message-edit-actions button {
-    padding: 6px 16px;
-    border-radius: var(--radius-full);
-    border: 1px solid var(--border-strong);
-    background: transparent;
-    color: var(--text-secondary);
-    font: inherit;
+.message-edit-actions .btn-primary,
+.message-edit-actions .btn-secondary {
+    min-height: 36px;
+    padding: 0 16px;
     font-size: 13px;
-    cursor: pointer;
-}
-
-.message-edit-actions button[type="submit"] {
-    background: var(--primary-color);
-    color: #041e49;
-    border-color: transparent;
-    font-weight: 600;
 }
 
 /* 输入框区域 (Composer / BottomBar) */
@@ -896,23 +851,52 @@
 
 /* 响应式断点适配移动端/小屏 */
 @media (max-width: 680px) {
-    .sidebar {
-        flex-basis: 140px;
-        padding: 12px 6px;
+    .app {
+        flex-direction: column;
     }
 
-    .sidebar-title {
+    .sidebar {
+        flex: 0 0 auto;
+        width: 100%;
+        height: auto;
+        max-height: 38dvh;
+        padding: 10px 12px;
+        border-right: 0;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .sidebar-footer {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-top: 8px;
+        padding-top: 8px;
+    }
+
+    .sidebar-footer .logout-button {
+        width: auto;
+        padding: 6px 10px;
+        font-size: 13px;
+    }
+
+    .chat-layout {
+        flex: 1;
+        min-height: 0;
+        height: auto;
+    }
+
+    .chat-header {
+        padding: 12px 14px;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .room-title-area h2 {
         font-size: 18px;
     }
 
-    .sidebar-header-top {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 6px;
-    }
-
     .chat-messages {
-        padding: 16px 12px;
+        padding: 14px 12px;
     }
 
     .chat-messages article {
@@ -921,6 +905,11 @@
 
     .chat-composer {
         padding: 10px 12px;
+    }
+
+    .composer-input-wrapper {
+        gap: 6px;
+        padding: 4px 6px 4px 10px;
     }
 }
 

@@ -55,17 +55,15 @@ private fun TagConsumer<*>.createRoomModal() {
                     +"聊天室名称"
                     textInput(classes = "dialog-input") {
                         name = "name"
+                        autoFocus = true
                         required = true
                         placeholder = "给聊天室起个名字"
                     }
                 }
             }
             div(classes = "dialog-actions") {
-                button(type = ButtonType.button, classes = "btn-secondary") {
-                    attributes["onclick"] = "this.closest('dialog').close()"
-                    +"取消"
-                }
-                button(type = ButtonType.submit, classes = "btn-primary") { +"创建" }
+                dialogCancelButton(label = "取消")
+                primaryButton(label = "创建", type = ButtonType.submit)
             }
             div {
                 id = "create-room-result"
@@ -88,6 +86,7 @@ private fun TagConsumer<*>.joinRoomModal() {
                     +"房间 ID"
                     numberInput(classes = "dialog-input") {
                         name = "roomId"
+                        autoFocus = true
                         required = true
                         min = "1"
                         placeholder = "输入房间 ID"
@@ -95,11 +94,8 @@ private fun TagConsumer<*>.joinRoomModal() {
                 }
             }
             div(classes = "dialog-actions") {
-                button(type = ButtonType.button, classes = "btn-secondary") {
-                    attributes["onclick"] = "this.closest('dialog').close()"
-                    +"取消"
-                }
-                button(type = ButtonType.submit, classes = "btn-primary") { +"发送申请" }
+                dialogCancelButton(label = "取消")
+                primaryButton(label = "发送申请", type = ButtonType.submit)
             }
             div {
                 id = "join-room-result"
@@ -144,19 +140,18 @@ private fun TagConsumer<*>.roomItemOptionsMenu(roomId: Long) {
 }
 
 fun TagConsumer<*>.roomNameEditor(room: Room) {
-    div(classes = "side-item room-item room-item-editing") {
+    div(classes = "side-item room-item side-item-editing room-item-editing") {
         id = "room-link-${room.id}"
-        textInput(classes = "room-name-input") {
-            name = "name"
-            value = room.name
-            autoFocus = true
+        sideInlineEditorInput(
+            commitUrl = "/rooms/${room.id}/name-commit",
+            value = room.name,
+            ariaLabel = "聊天室名称",
+            hxTarget = "closest .room-item",
+            hxSwap = "none",
+            extraClasses = "room-name-input",
+            selectOnFocus = false,
+        ) {
             required = true
-            attributes["aria-label"] = "聊天室名称"
-            hxPost = "/rooms/${room.id}/name-commit"
-            hxTrigger = "keydown[key=='Enter' && !isComposing], blur changed"
-            hxTarget = "closest .room-item"
-            hxSwap = "none"
-            attributes["hx-sync"] = "this:drop"
         }
     }
 }
@@ -273,7 +268,7 @@ fun TagConsumer<*>.chatRoomContent(room: Room, isOwner: Boolean = false) {
                         name = "content"
                         required = true
                         rows = "1"
-                        placeholder = "输入消息…（Enter 发送，Shift+Enter 换行，支持粘贴图片）"
+                        placeholder = "输入消息…"
                         attributes["aria-label"] = "消息"
                         attributes["hx-on:keydown"] = "if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!event.repeat && this.value.trim().length > 0) this.form?.requestSubmit(); }"
                         attributes["oninput"] = "this.style.height = 'auto'; this.style.height = Math.min(this.scrollHeight, 180) + 'px';"

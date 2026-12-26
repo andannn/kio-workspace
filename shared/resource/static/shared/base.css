@@ -19,6 +19,17 @@
     --bg-surface: #202226;
     --bg-surface-hover: #2a2d32;
     --bg-surface-card: #25272c;
+    --bg-surface-container-high: #282a2f;
+
+    /* Material 3 Type Scale */
+    --font-display-sm: clamp(1.5rem, 2.5vw, 1.75rem);
+    --font-headline-sm: 1.375rem;
+    --font-title-lg: 1.25rem;
+    --font-title-md: 1rem;
+    --font-body-lg: 1rem;
+    --font-body-md: 0.875rem;
+    --font-label-lg: 0.875rem;
+    --font-label-md: 0.75rem;
 
     --primary-color: #a8c7fa;
     --primary-container: #004a77;
@@ -43,6 +54,7 @@
     --radius-sm: 8px;
     --radius-md: 12px;
     --radius-lg: 16px;
+    --radius-xl: 24px;
     --radius-full: 9999px;
 
     --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.2);
@@ -68,7 +80,7 @@ body {
         Helvetica,
         Arial,
         sans-serif;
-    font-size: 15px;
+    font-size: var(--font-body-md);
     line-height: 1.5;
     color: var(--text-primary);
     background: var(--bg-primary);
@@ -80,47 +92,83 @@ body {
    ========================================================================== */
 
 .btn-primary {
-    padding: 8px 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 22px;
     border: 0;
     border-radius: var(--radius-full);
     background: var(--primary-color);
     color: #041e49;
     font: inherit;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: var(--font-label-lg);
+    font-weight: 500;
+    letter-spacing: 0.01em;
     cursor: pointer;
     text-decoration: none;
-    transition: background var(--transition-fast);
+    transition: background var(--transition-fast), transform var(--transition-fast), opacity var(--transition-fast);
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
     background: var(--primary-hover);
 }
 
+.btn-primary:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
 .btn-secondary {
-    padding: 8px 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 22px;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-full);
     background: transparent;
     color: var(--text-secondary);
     font: inherit;
-    font-size: 14px;
+    font-size: var(--font-label-lg);
+    font-weight: 500;
+    letter-spacing: 0.01em;
     cursor: pointer;
     text-decoration: none;
-    transition: background var(--transition-fast), color var(--transition-fast);
+    transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast), opacity var(--transition-fast);
 }
 
-.btn-secondary:hover {
+.btn-secondary:hover:not(:disabled) {
     background: var(--hover-bg);
+    border-color: var(--text-muted);
     color: var(--text-primary);
+}
+
+.btn-secondary:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.icon-action-btn:focus-visible,
+.logout-button:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
 }
 
 .icon-action-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
     padding: 0;
     border: 0;
     border-radius: var(--radius-full);
@@ -128,7 +176,7 @@ body {
     color: var(--text-secondary);
     font-size: 18px;
     cursor: pointer;
-    transition: background 150ms ease, color 150ms ease;
+    transition: background 150ms ease, color 150ms ease, transform var(--transition-fast);
 }
 
 .icon-action-btn:hover {
@@ -136,18 +184,33 @@ body {
     color: var(--text-primary);
 }
 
+.icon-action-btn:active {
+    transform: scale(0.95);
+}
+
 .app-input,
 .dialog-input {
     width: 100%;
     min-width: 0;
+    min-height: 44px;
     padding: 10px 14px;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-md);
     background: var(--bg-primary);
     color: var(--text-primary);
     font: inherit;
-    font-size: 14px;
+    font-size: var(--font-body-md);
     transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.app-input::placeholder,
+.dialog-input::placeholder {
+    color: var(--text-muted);
+}
+
+.app-input:hover:not(:focus),
+.dialog-input:hover:not(:focus) {
+    border-color: var(--text-muted);
 }
 
 .app-input:focus,
@@ -190,13 +253,33 @@ body {
     padding: 36px 32px;
     background: var(--bg-surface-card);
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-xl);
     box-shadow: var(--shadow-lg);
 }
 
 /* ==========================================================================
    Shared Sidebar Primitives
    ========================================================================== */
+
+.app {
+    display: flex;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bg-primary);
+}
+
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 var(--sidebar-width);
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    padding: 18px 12px;
+    border-right: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+}
 
 .sidebar-header-top {
     display: flex;
@@ -207,10 +290,10 @@ body {
 
 .sidebar-title {
     margin: 0;
-    font-size: 24px;
-    font-weight: 700;
+    font-size: var(--font-headline-sm);
+    font-weight: 600;
     color: var(--text-primary);
-    letter-spacing: -0.5px;
+    letter-spacing: -0.02em;
 }
 
 .sidebar-actions {
@@ -222,10 +305,10 @@ body {
 .section-title {
     margin: 8px 6px 8px;
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: var(--font-label-md);
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.05em;
 }
 
 .sidebar-content {
@@ -276,8 +359,8 @@ body {
 .app-dialog {
     padding: 0;
     border: 1px solid var(--border-strong);
-    border-radius: var(--radius-lg);
-    background: var(--bg-surface-card);
+    border-radius: var(--radius-xl);
+    background: var(--bg-surface-container-high);
     color: var(--text-primary);
     box-shadow: var(--shadow-lg);
     max-width: 440px;
@@ -302,20 +385,24 @@ body {
 
 .dialog-header h2 {
     margin: 0;
-    font-size: 18px;
-    font-weight: 600;
+    font-size: var(--font-title-lg);
+    font-weight: 500;
 }
 
 .dialog-close,
 .members-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     border: 0;
     border-radius: var(--radius-full);
-    width: 28px;
-    height: 28px;
+    width: 36px;
+    height: 36px;
     background: transparent;
     color: var(--text-secondary);
-    font-size: 18px;
+    font-size: 20px;
     cursor: pointer;
+    transition: background var(--transition-fast), color var(--transition-fast);
 }
 
 .dialog-close:hover,
@@ -420,6 +507,27 @@ body {
     pointer-events: auto;
 }
 
+.side-item-editing {
+    padding: 4px;
+}
+
+.side-inline-input {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--primary-color);
+    border-radius: var(--radius-sm);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 14px;
+}
+
+.side-inline-input:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
 .menu {
     position: relative;
 }
@@ -451,28 +559,29 @@ body {
 
 .menu-popup {
     position: absolute;
-    top: 30px;
+    top: 34px;
     right: 0;
     z-index: 25;
-    min-width: 120px;
-    padding: 4px;
+    min-width: 140px;
+    padding: 6px;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-md);
-    background: var(--bg-surface);
-    box-shadow: var(--shadow-md);
+    background: var(--bg-surface-container-high);
+    box-shadow: var(--shadow-lg);
 }
 
 .menu-item {
     display: flex;
     align-items: center;
     width: 100%;
+    min-height: 38px;
     padding: 8px 12px;
     border: 0;
     border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text-primary);
     font: inherit;
-    font-size: 14px;
+    font-size: var(--font-body-md);
     text-align: left;
     text-decoration: none;
     white-space: nowrap;
@@ -497,4 +606,23 @@ body {
 
 .menu-item-danger:hover {
     background: var(--danger-bg);
+}
+
+/* ==========================================================================
+   Touch & Mobile Web Accessibility
+   ========================================================================== */
+
+@media (hover: none) {
+    .side-item-menu {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+
+@media (max-width: 680px) {
+    .app-input,
+    .dialog-input,
+    .side-inline-input {
+        font-size: 1rem;
+    }
 }

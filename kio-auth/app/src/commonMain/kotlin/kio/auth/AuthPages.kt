@@ -5,6 +5,8 @@ import io.ktor.http.encodeURLParameter
 import kio.http.CallContext
 import kio.http.respondHtml
 import kio.shared.kioHead
+import kio.shared.primaryButton
+import kio.shared.secondaryButton
 import kotlinx.html.*
 
 suspend fun CallContext.authLoginPage(
@@ -36,6 +38,7 @@ suspend fun CallContext.authLoginPage(
                     }
                     input(type = InputType.text, name = "username", classes = "app-input") {
                         id = "username"
+                        placeholder = "Enter your username"
                         autoComplete = "username"
                         autoFocus = true
                         required = true
@@ -47,11 +50,12 @@ suspend fun CallContext.authLoginPage(
                     }
                     input(type = InputType.password, name = "password", classes = "app-input") {
                         id = "password"
+                        placeholder = "Enter your password"
                         autoComplete = "current-password"
                         required = true
                     }
 
-                    button(type = ButtonType.submit, classes = "btn-primary auth-submit") { +"Sign in" }
+                    primaryButton(label = "Sign in", type = ButtonType.submit, extraClasses = "auth-submit")
                 }
 
                 div(classes = "auth-divider") {
@@ -59,9 +63,9 @@ suspend fun CallContext.authLoginPage(
                 }
 
                 p(classes = "app-error") { id = "passkey-login-error" }
-                button(type = ButtonType.button, classes = "btn-secondary passkey-button") {
+                secondaryButton(label = "Sign in with Passkey", extraClasses = "passkey-button") {
+                    id = "passkey-login-btn"
                     attributes["onclick"] = "window.loginWithPasskey()"
-                    +"Sign in with Passkey"
                 }
 
                 val registerHref = if (redirect.isNullOrBlank()) {
@@ -107,6 +111,7 @@ suspend fun CallContext.authRegisterPage(
                     }
                     input(type = InputType.text, name = "username", classes = "app-input") {
                         id = "username"
+                        placeholder = "Choose a username"
                         autoComplete = "username"
                         autoFocus = true
                         required = true
@@ -118,6 +123,7 @@ suspend fun CallContext.authRegisterPage(
                     }
                     input(type = InputType.text, name = "nickname", classes = "app-input") {
                         id = "nickname"
+                        placeholder = "Display name"
                         autoComplete = "nickname"
                     }
 
@@ -127,6 +133,7 @@ suspend fun CallContext.authRegisterPage(
                     }
                     input(type = InputType.password, name = "password", classes = "app-input") {
                         id = "password"
+                        placeholder = "Create a password"
                         autoComplete = "new-password"
                         required = true
                     }
@@ -137,11 +144,12 @@ suspend fun CallContext.authRegisterPage(
                     }
                     input(type = InputType.password, name = "confirmPassword", classes = "app-input") {
                         id = "confirmPassword"
+                        placeholder = "Re-enter your password"
                         autoComplete = "new-password"
                         required = true
                     }
 
-                    button(type = ButtonType.submit, classes = "btn-primary auth-submit") { +"Create account" }
+                    primaryButton(label = "Create account", type = ButtonType.submit, extraClasses = "auth-submit")
                 }
 
                 val loginHref = if (redirect.isNullOrBlank()) {

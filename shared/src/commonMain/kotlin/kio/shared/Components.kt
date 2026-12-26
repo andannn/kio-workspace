@@ -148,3 +148,69 @@ fun DIV.sideMenuLink(
         +label
     }
 }
+
+fun FlowContent.primaryButton(
+    label: String,
+    type: ButtonType = ButtonType.button,
+    extraClasses: String = "",
+    block: BUTTON.() -> Unit = {},
+) {
+    val classes = if (extraClasses.isBlank()) "btn-primary" else "btn-primary $extraClasses"
+    button(type = type, classes = classes) {
+        block()
+        +label
+    }
+}
+
+fun FlowContent.secondaryButton(
+    label: String,
+    type: ButtonType = ButtonType.button,
+    extraClasses: String = "",
+    block: BUTTON.() -> Unit = {},
+) {
+    val classes = if (extraClasses.isBlank()) "btn-secondary" else "btn-secondary $extraClasses"
+    button(type = type, classes = classes) {
+        block()
+        +label
+    }
+}
+
+fun FlowContent.dialogCancelButton(
+    label: String = "取消",
+    extraClasses: String = "",
+    block: BUTTON.() -> Unit = {},
+) {
+    secondaryButton(label = label, type = ButtonType.button, extraClasses = extraClasses) {
+        attributes["onclick"] = "this.closest('dialog')?.close()"
+        block()
+    }
+}
+
+fun FlowContent.sideInlineEditorInput(
+    commitUrl: String,
+    value: String,
+    ariaLabel: String,
+    hxTarget: String,
+    hxSwap: String = "outerHTML",
+    name: String = "name",
+    extraClasses: String = "",
+    selectOnFocus: Boolean = true,
+    block: INPUT.() -> Unit = {},
+) {
+    val classes = if (extraClasses.isBlank()) "side-inline-input" else "side-inline-input $extraClasses"
+    textInput(classes = classes) {
+        this.name = name
+        this.value = value
+        this.autoFocus = true
+        attributes["aria-label"] = ariaLabel
+        if (selectOnFocus) {
+            attributes["onfocus"] = "this.select(); this.removeAttribute('onfocus')"
+        }
+        hxPost = commitUrl
+        hxTrigger = "keydown[key=='Enter' && !isComposing], blur changed"
+        this.hxTarget = hxTarget
+        this.hxSwap = hxSwap
+        attributes["hx-sync"] = "this:drop"
+        block()
+    }
+}

@@ -36,14 +36,14 @@ CREATE TABLE public.notes (
     tags text[] DEFAULT '{}'::text[] NOT NULL,
     delete_at timestamp with time zone
 );
-ALTER TABLE ONLY public.notes ALTER COLUMN id SET (pg_attver=30919000);
-ALTER TABLE ONLY public.notes ALTER COLUMN title SET (pg_attver=30919000);
-ALTER TABLE ONLY public.notes ALTER COLUMN create_at SET (pg_attver=30919000);
-ALTER TABLE ONLY public.notes ALTER COLUMN update_at SET (pg_attver=30919000);
-ALTER TABLE ONLY public.notes ALTER COLUMN user_id SET (pg_attver=31002240);
-ALTER TABLE ONLY public.notes ALTER COLUMN note_folder_id SET (pg_attver=31041480);
-ALTER TABLE ONLY public.notes ALTER COLUMN tags SET (pg_attver=31048512);
-ALTER TABLE ONLY public.notes ALTER COLUMN delete_at SET (pg_attver=31052104);
+ALTER TABLE ONLY public.notes ALTER COLUMN id SET (pg_attver=40391336);
+ALTER TABLE ONLY public.notes ALTER COLUMN title SET (pg_attver=40391336);
+ALTER TABLE ONLY public.notes ALTER COLUMN create_at SET (pg_attver=40391336);
+ALTER TABLE ONLY public.notes ALTER COLUMN update_at SET (pg_attver=40391336);
+ALTER TABLE ONLY public.notes ALTER COLUMN user_id SET (pg_attver=40474640);
+ALTER TABLE ONLY public.notes ALTER COLUMN note_folder_id SET (pg_attver=40513880);
+ALTER TABLE ONLY public.notes ALTER COLUMN tags SET (pg_attver=40520912);
+ALTER TABLE ONLY public.notes ALTER COLUMN delete_at SET (pg_attver=40524504);
 
 
 --
@@ -77,14 +77,14 @@ CREATE TABLE public.note_blocks (
     checked boolean DEFAULT false NOT NULL,
     indent integer DEFAULT 0 NOT NULL
 );
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN id SET (pg_attver=30938280);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN note_id SET (pg_attver=30938280);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN type SET (pg_attver=30938280);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN sort_order SET (pg_attver=30938280);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN text_content SET (pg_attver=30938280);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN image_url SET (pg_attver=30938280);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN checked SET (pg_attver=31012912);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN indent SET (pg_attver=31050328);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN id SET (pg_attver=40410616);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN note_id SET (pg_attver=40410616);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN type SET (pg_attver=40410616);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN sort_order SET (pg_attver=40410616);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN text_content SET (pg_attver=40410616);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN image_url SET (pg_attver=40410616);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN checked SET (pg_attver=40485336);
+ALTER TABLE ONLY public.note_blocks ALTER COLUMN indent SET (pg_attver=40522728);
 
 
 --
@@ -116,10 +116,10 @@ CREATE TABLE public.note_folders (
     folder_name text NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.note_folders ALTER COLUMN id SET (pg_attver=31019800);
-ALTER TABLE ONLY public.note_folders ALTER COLUMN user_id SET (pg_attver=31019800);
-ALTER TABLE ONLY public.note_folders ALTER COLUMN folder_name SET (pg_attver=31019800);
-ALTER TABLE ONLY public.note_folders ALTER COLUMN create_at SET (pg_attver=31019800);
+ALTER TABLE ONLY public.note_folders ALTER COLUMN id SET (pg_attver=40492200);
+ALTER TABLE ONLY public.note_folders ALTER COLUMN user_id SET (pg_attver=40492200);
+ALTER TABLE ONLY public.note_folders ALTER COLUMN folder_name SET (pg_attver=40492200);
+ALTER TABLE ONLY public.note_folders ALTER COLUMN create_at SET (pg_attver=40492200);
 
 
 --
@@ -169,9 +169,9 @@ CREATE TABLE public.sessions (
     user_id bigint NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.sessions ALTER COLUMN id SET (pg_attver=30985696);
-ALTER TABLE ONLY public.sessions ALTER COLUMN user_id SET (pg_attver=30985696);
-ALTER TABLE ONLY public.sessions ALTER COLUMN create_at SET (pg_attver=30985696);
+ALTER TABLE ONLY public.sessions ALTER COLUMN id SET (pg_attver=40458096);
+ALTER TABLE ONLY public.sessions ALTER COLUMN user_id SET (pg_attver=40458096);
+ALTER TABLE ONLY public.sessions ALTER COLUMN create_at SET (pg_attver=40458096);
 
 
 --
@@ -184,10 +184,10 @@ CREATE TABLE public.users (
     password_hash text NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.users ALTER COLUMN id SET (pg_attver=30968032);
-ALTER TABLE ONLY public.users ALTER COLUMN username SET (pg_attver=30968032);
-ALTER TABLE ONLY public.users ALTER COLUMN password_hash SET (pg_attver=30968032);
-ALTER TABLE ONLY public.users ALTER COLUMN create_at SET (pg_attver=30968032);
+ALTER TABLE ONLY public.users ALTER COLUMN id SET (pg_attver=40440432);
+ALTER TABLE ONLY public.users ALTER COLUMN username SET (pg_attver=40440432);
+ALTER TABLE ONLY public.users ALTER COLUMN password_hash SET (pg_attver=40440432);
+ALTER TABLE ONLY public.users ALTER COLUMN create_at SET (pg_attver=40440432);
 
 
 --

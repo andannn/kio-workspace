@@ -2,16 +2,16 @@
 
 .auth-card h1 {
     margin: 0;
-    font-size: 28px;
-    font-weight: 700;
-    letter-spacing: -0.5px;
+    font-size: var(--font-display-sm);
+    font-weight: 600;
+    letter-spacing: -0.02em;
     color: var(--primary-color);
     text-align: center;
 }
 
 .auth-card .subtitle {
     margin: 8px 0 24px;
-    font-size: 14px;
+    font-size: var(--font-body-md);
     color: var(--text-secondary);
     text-align: center;
 }
@@ -19,12 +19,14 @@
 .auth-card label {
     display: block;
     margin: 16px 0 8px;
-    font-size: 13px;
+    font-size: var(--font-label-md);
     font-weight: 500;
+    letter-spacing: 0.02em;
     color: var(--text-secondary);
 }
 
 .auth-card .app-input {
+    min-height: 48px;
     padding: 12px 14px;
     background: var(--bg-secondary);
 }
@@ -32,9 +34,10 @@
 .auth-submit,
 .passkey-button {
     width: 100%;
-    padding: 12px 16px;
-    border-radius: var(--radius-md);
-    font-size: 15px;
+    min-height: 44px;
+    padding: 10px 16px;
+    border-radius: var(--radius-full);
+    font-size: var(--font-label-lg);
 }
 
 .auth-submit {

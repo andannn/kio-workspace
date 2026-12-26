@@ -14,6 +14,7 @@ import kio.shared.hxTarget
 import kio.shared.hxTrigger
 import kio.shared.hxVals
 import kio.shared.logoutFormButton
+import kio.shared.sideInlineEditorInput
 import kio.shared.sideItemMenu
 import kio.shared.sideMenuItem
 import kio.shared.sideMenuLink
@@ -34,12 +35,14 @@ fun TagConsumer<*>.noteAsideMenu(selectedNoteId: Long? = null, logoutUrl: String
             hxPost = "/notes/folders"
             hxTarget = "#folder_items"
             hxSwap = "afterbegin"
+            attributes["hx-disabled-elt"] = "this"
             +"+"
         }
         sidebarIconButton(ariaLabel = "New Note") {
             hxPost = "/notes"
             hxTarget = "#$noteListId"
             hxSwap = "afterbegin"
+            attributes["hx-disabled-elt"] = "this"
             attributes["hx-on:click"] =
                 """
                 document.querySelectorAll('.note-item.selected')
@@ -138,20 +141,14 @@ fun TagConsumer<*>.trashNoteItem(note: Note) {
 }
 
 fun TagConsumer<*>.folderNameEditor(folder: NoteFolder) {
-    li(classes = "note-folder note-folder-editing") {
-        textInput(classes = "note-folder-name-input") {
-            name = "name"
-            value = folder.name
-            attributes["aria-label"] = "Folder name"
-            this.autoFocus = true
-            attributes["onfocus"] = "this.select(); this.removeAttribute('onfocus')"
-
-            hxPost = "/notes/folders/${folder.id}/name-commit"
-            hxTrigger = "keydown[key=='Enter' && !isComposing], blur changed"
-            hxTarget = "closest .note-folder"
-            hxSwap = "outerHTML"
-            attributes["hx-sync"] = "this:drop"
-        }
+    li(classes = "note-folder side-item-editing note-folder-editing") {
+        sideInlineEditorInput(
+            commitUrl = "/notes/folders/${folder.id}/name-commit",
+            value = folder.name,
+            ariaLabel = "Folder name",
+            hxTarget = "closest .note-folder",
+            extraClasses = "note-folder-name-input",
+        )
     }
 }
 
@@ -681,6 +678,9 @@ private fun TagConsumer<*>.textNoteBlock(
     textArea(classes = blockClass) {
         id = "block-input-${block.blockId}"
         this.autoFocus = autoFocus
+        if (block is NoteBlock.Text.Content) {
+            placeholder = "Write something..."
+        }
 
         rows = "1"
         name = "text"
