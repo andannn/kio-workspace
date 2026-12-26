@@ -34,7 +34,7 @@ hr {
     flex: 0 0 var(--sidebar-width);
     height: 100%;
     overflow: hidden;
-    padding: 16px 10px;
+    padding: 18px 12px;
     border-right: 1px solid var(--border-color);
     background: var(--bg-secondary);
 }
@@ -67,57 +67,6 @@ hr {
     padding-bottom: 6px;
 }
 
-.sidebar-title {
-    margin: 6px 10px 16px;
-    font-size: 30px;
-    line-height: 1.2;
-    font-weight: 700;
-}
-
-.sidebar-content {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-}
-
-.sidebar-footer {
-    flex-shrink: 0;
-    margin-top: 12px;
-    padding-top: 8px;
-    border-top: 1px solid var(--border-color);
-}
-
-.new-note-button,
-.logout-button {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 9px 10px;
-    border: 0;
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--text-secondary);
-    font: inherit;
-    font-weight: 500;
-    text-align: left;
-    cursor: pointer;
-    transition:
-        background-color var(--transition-fast),
-        color var(--transition-fast);
-}
-
-.logout-button {
-    font-size: 14px;
-}
-
-.new-note-button:hover,
-.logout-button:hover {
-    background: var(--hover-bg);
-    color: var(--text-primary);
-}
-
 .logout-icon {
     display: inline-flex;
     flex-shrink: 0;
@@ -135,24 +84,14 @@ hr {
     align-items: center;
     gap: 8px;
     min-height: 28px;
-    margin: 16px 0 6px;
-    padding-right: 5px;
-}
-
-.section-title {
-    margin: 16px 0 6px;
-    padding: 0 10px;
-    color: var(--text-secondary);
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.5;
-    letter-spacing: 0.04em;
+    margin: 12px 0 4px;
+    padding-right: 4px;
 }
 
 .section-header > .section-title {
     flex: 1;
     min-width: 0;
-    margin: 0;
+    margin: 0 6px;
 }
 
 .sidebar-notes ul,
@@ -165,7 +104,7 @@ hr {
 /* Folders */
 
 .sidebar-folders {
-    margin: 8px 0 12px;
+    margin: 4px 0 14px;
 }
 
 .note-folder {
@@ -173,24 +112,27 @@ hr {
 }
 
 .note-folder + .note-folder {
-    margin-top: 3px;
+    margin-top: 4px;
 }
 
 .note-folder-summary {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 38px;
-    padding: 8px 42px 8px 10px;
+    min-height: 44px;
+    padding: 10px 38px 10px 12px;
+    border: 1px solid transparent;
     border-radius: var(--radius-md);
-    color: var(--text-secondary);
+    background: var(--bg-surface);
+    color: var(--text-primary);
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1.4;
     list-style: none;
     cursor: pointer;
     transition:
         background-color var(--transition-fast),
+        border-color var(--transition-fast),
         color var(--transition-fast);
 }
 
@@ -203,8 +145,8 @@ hr {
     flex: 0 0 6px;
     height: 6px;
     margin-right: 2px;
-    border-right: 1.5px solid currentColor;
-    border-bottom: 1.5px solid currentColor;
+    border-right: 1.5px solid var(--text-secondary);
+    border-bottom: 1.5px solid var(--text-secondary);
     transform: rotate(-45deg);
     transition: transform var(--transition-fast);
 }
@@ -214,17 +156,16 @@ hr {
 }
 
 .note-folder-summary:hover {
-    background: var(--hover-bg);
-    color: var(--text-primary);
+    background: var(--bg-surface-hover);
 }
 
 .note-folder-summary:focus-visible {
-    outline: 2px solid var(--text-secondary);
+    outline: 2px solid var(--primary-color);
     outline-offset: -2px;
 }
 
 .note-folder-details[open] > .note-folder-summary {
-    color: var(--text-primary);
+    color: var(--primary-color);
 }
 
 .note-folder-name {
@@ -258,8 +199,8 @@ hr {
 .note-folder-name-input {
     width: 100%;
     min-width: 0;
-    padding: 6px 8px;
-    border: 1px solid var(--border-strong);
+    padding: 8px 10px;
+    border: 1px solid var(--primary-color);
     border-radius: var(--radius-sm);
     background: var(--bg-primary);
     color: var(--text-primary);
@@ -268,43 +209,8 @@ hr {
 }
 
 .note-folder-name-input:focus {
-    outline: 1px solid var(--text-secondary);
-    outline-offset: 1px;
-}
-
-/* Note items */
-
-.note-item {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    min-height: 38px;
-    border-radius: var(--radius-md);
-    transition: background-color var(--transition-fast);
-}
-
-.note-item:hover {
-    background: var(--hover-bg);
-}
-
-.note-item.selected {
-    background: var(--selected-bg);
-}
-
-.note-item-open {
-    flex: 1;
-    min-width: 0;
-    padding: 8px 10px;
-    border: 0;
-    background: transparent;
-    color: var(--text-primary);
-    font: inherit;
-    line-height: 1.4;
-    text-align: left;
-    cursor: pointer;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    outline: none;
+    box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 /* ==========================================================================
@@ -349,7 +255,7 @@ hr {
 }
 
 .note-title:focus-visible {
-    outline-color: var(--border-strong);
+    outline-color: var(--primary-color);
 }
 
 .note-title::placeholder {
@@ -452,7 +358,7 @@ hr {
 }
 
 .note-block:focus-within {
-    outline-color: var(--focus-ring);
+    outline-color: var(--primary-color);
 }
 
 /*
@@ -495,7 +401,7 @@ hr {
 }
 
 .empty-note-add-block:focus-visible {
-    outline: 2px solid var(--text-secondary);
+    outline: 2px solid var(--primary-color);
     outline-offset: 2px;
 }
 
@@ -824,7 +730,7 @@ hr {
 }
 
 .code-block:focus-within {
-    outline: 1px solid var(--border-strong);
+    outline: 1px solid var(--primary-color);
 }
 
 .code-block-preview {
@@ -906,7 +812,7 @@ hr {
 }
 
 .block-toolbar-action:focus-visible {
-    outline: 2px solid var(--text-secondary);
+    outline: 2px solid var(--primary-color);
     outline-offset: 2px;
 }
 
@@ -928,74 +834,9 @@ hr {
     pointer-events: auto;
 }
 
-.menu-trigger {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border-radius: 6px;
-    color: var(--text-muted);
-    font-size: 20px;
-    line-height: 1;
-    cursor: pointer;
-    user-select: none;
-    transition:
-        background-color var(--transition-fast),
-        color var(--transition-fast);
-}
-
-.menu-trigger:hover {
-    background: var(--hover-bg);
-    color: var(--text-secondary);
-}
-
-.menu-trigger::marker {
-    content: "";
-}
-
-.menu-trigger::-webkit-details-marker {
-    display: none;
-}
-
-.menu-trigger:focus-visible {
-    outline: 2px solid var(--text-secondary);
-    outline-offset: 2px;
-}
-
-.menu-popup {
-    position: absolute;
-    top: 32px;
+.block-menu > .menu-popup {
     left: 0;
-    z-index: 20;
-    min-width: 150px;
-    padding: 6px;
-    border: 1px solid var(--border-strong);
-    border-radius: 8px;
-    background: var(--bg-surface);
-    box-shadow: var(--shadow-md);
-}
-
-.menu-item {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    padding: 8px 10px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--text-primary);
-    font: inherit;
-    font-size: 15px;
-    text-align: left;
-    text-decoration: none;
-    cursor: pointer;
-    transition: background-color var(--transition-fast);
-}
-
-.menu-item:hover {
-    background: var(--bg-surface-hover);
+    right: auto;
 }
 
 .menu-empty {
@@ -1040,13 +881,9 @@ hr {
 
 .folder-item-menu {
     position: absolute;
-    top: 5px;
-    right: 5px;
-}
-
-.note-item-menu {
-    flex: 0 0 28px;
-    margin-right: 5px;
+    top: 9px;
+    right: 6px;
+    margin-right: 0;
 }
 
 .note-item-menu > .menu-popup,
@@ -1060,147 +897,16 @@ hr {
 .note-block:focus-within .block-menu,
 .section-header:hover > .folder-section-menu,
 .section-header:focus-within > .folder-section-menu,
-.note-item:hover > .note-item-menu,
-.note-item:focus-within > .note-item-menu,
 .note-folder:hover > .folder-item-menu,
-.note-folder:focus-within > .folder-item-menu {
+.note-folder:focus-within > .folder-item-menu,
+.note-folder-menu[open],
+.folder-item-menu[open] {
     opacity: 1;
     pointer-events: auto;
 }
 
 /* ==========================================================================
-   7. Login & Registration
-   ========================================================================== */
-
-.app.login-body {
-    display: block;
-    height: auto;
-    min-height: 100vh;
-    min-height: 100dvh;
-    overflow: auto;
-}
-
-.login-page {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 100vh;
-    min-height: 100dvh;
-    padding: 32px 20px;
-}
-
-.login-panel {
-    width: 100%;
-    max-width: 400px;
-    padding: 36px;
-    border: 1px solid var(--border-strong);
-    border-radius: 16px;
-    background: var(--bg-surface);
-    box-shadow: var(--shadow-lg);
-}
-
-.login-header {
-    margin-bottom: 28px;
-}
-
-.login-title {
-    margin: 0;
-    font-size: 30px;
-    font-weight: 650;
-    letter-spacing: -1px;
-}
-
-.login-subtitle {
-    margin: 8px 0 0;
-    color: var(--text-secondary);
-    font-size: 14px;
-}
-
-.login-form {
-    display: grid;
-    gap: 20px;
-}
-
-.login-field {
-    display: grid;
-    gap: 8px;
-}
-
-.login-field label {
-    color: var(--text-secondary);
-    font-size: 13px;
-    font-weight: 500;
-}
-
-.login-input {
-    width: 100%;
-    min-width: 0;
-    padding: 12px 14px;
-    border: 1px solid var(--border-strong);
-    border-radius: 8px;
-    background: var(--bg-secondary);
-    color: var(--text-primary);
-    font: inherit;
-}
-
-.login-input:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-}
-
-.login-submit {
-    width: 100%;
-    padding: 12px 16px;
-    border: 0;
-    border-radius: 8px;
-    background: var(--text-primary);
-    color: var(--bg-primary);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color var(--transition-fast);
-}
-
-.login-submit:hover {
-    background: #fff;
-}
-
-.login-submit:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
-}
-
-#login-result:empty,
-.register-result:empty {
-    display: none;
-}
-
-#login-result,
-.register-result {
-    color: var(--danger);
-    font-size: 14px;
-    overflow-wrap: anywhere;
-}
-
-.auth-footer {
-    margin: 24px 0 0;
-    color: var(--text-secondary);
-    font-size: 14px;
-    text-align: center;
-}
-
-.auth-footer a {
-    color: var(--text-primary);
-    text-underline-offset: 3px;
-}
-
-.auth-footer a:hover {
-    color: var(--accent);
-}
-
-/* ==========================================================================
-   8. Responsive & Touch Overrides
+   7. Responsive & Touch Overrides
    ========================================================================== */
 
 @media (hover: none) {
@@ -1257,7 +963,7 @@ hr {
     flex: 0 0 var(--sidebar-width);
     height: 100%;
     overflow: hidden;
-    padding: 16px 10px;
+    padding: 18px 12px;
     border-right: 1px solid var(--border-color);
     background: var(--bg-secondary);
 }
@@ -1282,34 +988,34 @@ hr {
 /* Trash Box */
 
 .sidebar-trash {
-    margin-top: 20px;
+    margin-top: 16px;
 }
 
 .trash-note-item {
     gap: 6px;
-    padding-right: 6px;
+    padding-right: 8px;
 }
 
 .trash-note-item .note-item-open {
     color: var(--text-secondary);
     cursor: default;
-    white-space: nowrap;
-    text-overflow: ellipsis;
 }
 
 .trash-restore-btn {
     flex-shrink: 0;
-    padding: 4px 8px;
+    padding: 4px 10px;
     border: 1px solid var(--border-strong);
-    border-radius: 4px;
+    border-radius: var(--radius-full);
     background: transparent;
-    color: var(--text-secondary);
+    color: var(--primary-color);
+    font: inherit;
     font-size: 12px;
+    font-weight: 500;
     cursor: pointer;
-    transition: background-color var(--transition-fast), color var(--transition-fast);
+    transition: background-color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .trash-restore-btn:hover {
-    background: var(--bg-surface-hover);
-    color: var(--text-primary);
+    background: var(--selected-bg);
+    border-color: var(--primary-color);
 }

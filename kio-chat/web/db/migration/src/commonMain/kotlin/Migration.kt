@@ -4,6 +4,7 @@ import kio.postgres.migration.migrate
 import kio.shared.DbEnv
 import kio.shared.loadDbEnv
 import kio.shared.openPgConnection
+import kio.shared.recordSchemaTo
 import kotlinx.coroutines.CoroutineScope
 
 suspend fun CoroutineScope.doMigration(): Boolean {
@@ -23,8 +24,3 @@ suspend fun CoroutineScope.doMigration(): Boolean {
     if (result is MigrationResult.Error) println("Migration failed: $result")
     return result is MigrationResult.Success
 }
-
-internal expect suspend fun recordSchemaTo(
-    path: String,
-    env: DbEnv,
-)

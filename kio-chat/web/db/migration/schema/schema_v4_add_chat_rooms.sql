@@ -2,7 +2,6 @@
 -- PostgreSQL database dump
 --
 
-\restrict ud65vyem6WhP0ONNoDRR3dZePh6P0NfKsNAGBGSokbKCffeJAQRd65dNmffn14l
 
 -- Dumped from database version 17.12 (Debian 17.12-1.pgdg13+1)
 -- Dumped by pg_dump version 18.3
@@ -60,11 +59,11 @@ CREATE TABLE public.messages (
     create_at timestamp with time zone DEFAULT now() NOT NULL,
     room_id bigint DEFAULT 1 NOT NULL
 );
-ALTER TABLE ONLY public.messages ALTER COLUMN id SET (pg_attver=35511680);
-ALTER TABLE ONLY public.messages ALTER COLUMN user_id SET (pg_attver=35511680);
-ALTER TABLE ONLY public.messages ALTER COLUMN text SET (pg_attver=35511680);
-ALTER TABLE ONLY public.messages ALTER COLUMN create_at SET (pg_attver=35511680);
-ALTER TABLE ONLY public.messages ALTER COLUMN room_id SET (pg_attver=35552616);
+ALTER TABLE ONLY public.messages ALTER COLUMN id SET (pg_attver=40409240);
+ALTER TABLE ONLY public.messages ALTER COLUMN user_id SET (pg_attver=40409240);
+ALTER TABLE ONLY public.messages ALTER COLUMN text SET (pg_attver=40409240);
+ALTER TABLE ONLY public.messages ALTER COLUMN create_at SET (pg_attver=40409240);
+ALTER TABLE ONLY public.messages ALTER COLUMN room_id SET (pg_attver=40450176);
 
 
 --
@@ -95,9 +94,9 @@ CREATE TABLE public.rooms (
     name text NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.rooms ALTER COLUMN id SET (pg_attver=35539112);
-ALTER TABLE ONLY public.rooms ALTER COLUMN name SET (pg_attver=35539112);
-ALTER TABLE ONLY public.rooms ALTER COLUMN create_at SET (pg_attver=35539112);
+ALTER TABLE ONLY public.rooms ALTER COLUMN id SET (pg_attver=40436672);
+ALTER TABLE ONLY public.rooms ALTER COLUMN name SET (pg_attver=40436672);
+ALTER TABLE ONLY public.rooms ALTER COLUMN create_at SET (pg_attver=40436672);
 
 
 --
@@ -128,9 +127,9 @@ CREATE TABLE public.sessions (
     user_id bigint NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.sessions ALTER COLUMN id SET (pg_attver=35482104);
-ALTER TABLE ONLY public.sessions ALTER COLUMN user_id SET (pg_attver=35482104);
-ALTER TABLE ONLY public.sessions ALTER COLUMN create_at SET (pg_attver=35482104);
+ALTER TABLE ONLY public.sessions ALTER COLUMN id SET (pg_attver=40379600);
+ALTER TABLE ONLY public.sessions ALTER COLUMN user_id SET (pg_attver=40379600);
+ALTER TABLE ONLY public.sessions ALTER COLUMN create_at SET (pg_attver=40379600);
 
 
 --
@@ -143,10 +142,10 @@ CREATE TABLE public.users (
     password_hash text NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.users ALTER COLUMN id SET (pg_attver=35464464);
-ALTER TABLE ONLY public.users ALTER COLUMN username SET (pg_attver=35464464);
-ALTER TABLE ONLY public.users ALTER COLUMN password_hash SET (pg_attver=35464464);
-ALTER TABLE ONLY public.users ALTER COLUMN create_at SET (pg_attver=35464464);
+ALTER TABLE ONLY public.users ALTER COLUMN id SET (pg_attver=40361936);
+ALTER TABLE ONLY public.users ALTER COLUMN username SET (pg_attver=40361936);
+ALTER TABLE ONLY public.users ALTER COLUMN password_hash SET (pg_attver=40361936);
+ALTER TABLE ONLY public.users ALTER COLUMN create_at SET (pg_attver=40361936);
 
 
 --
@@ -271,5 +270,4 @@ ALTER TABLE ONLY public.sessions
 -- PostgreSQL database dump complete
 --
 
-\unrestrict ud65vyem6WhP0ONNoDRR3dZePh6P0NfKsNAGBGSokbKCffeJAQRd65dNmffn14l
 

@@ -4,6 +4,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodeURLParameter
 import kio.http.CallContext
 import kio.http.respondHtml
+import kio.shared.kioHead
 import kotlinx.html.*
 
 suspend fun CallContext.authLoginPage(
@@ -13,13 +14,13 @@ suspend fun CallContext.authLoginPage(
 ) {
     respondHtml(status = status) {
         authHead("Sign in - Kio Auth")
-        body(classes = "auth-body") {
-            main(classes = "auth-card") {
+        body(classes = "app-center-page") {
+            main(classes = "app-card auth-card") {
                 h1 { +"Sign in" }
                 p(classes = "subtitle") { +"Sign in with your Kio account" }
 
                 if (!error.isNullOrBlank()) {
-                    p(classes = "error") { +error }
+                    p(classes = "app-error") { +error }
                 }
 
                 form(action = "/login", method = FormMethod.post) {
@@ -33,7 +34,7 @@ suspend fun CallContext.authLoginPage(
                         htmlFor = "username"
                         +"Username"
                     }
-                    input(type = InputType.text, name = "username") {
+                    input(type = InputType.text, name = "username", classes = "app-input") {
                         id = "username"
                         autoComplete = "username"
                         autoFocus = true
@@ -44,13 +45,23 @@ suspend fun CallContext.authLoginPage(
                         htmlFor = "password"
                         +"Password"
                     }
-                    input(type = InputType.password, name = "password") {
+                    input(type = InputType.password, name = "password", classes = "app-input") {
                         id = "password"
                         autoComplete = "current-password"
                         required = true
                     }
 
-                    button(type = ButtonType.submit) { +"Sign in" }
+                    button(type = ButtonType.submit, classes = "btn-primary auth-submit") { +"Sign in" }
+                }
+
+                div(classes = "auth-divider") {
+                    span { +"or" }
+                }
+
+                p(classes = "app-error") { id = "passkey-login-error" }
+                button(type = ButtonType.button, classes = "btn-secondary passkey-button") {
+                    attributes["onclick"] = "window.loginWithPasskey()"
+                    +"Sign in with Passkey"
                 }
 
                 val registerHref = if (redirect.isNullOrBlank()) {
@@ -74,13 +85,13 @@ suspend fun CallContext.authRegisterPage(
 ) {
     respondHtml(status = status) {
         authHead("Create account - Kio Auth")
-        body(classes = "auth-body") {
-            main(classes = "auth-card") {
+        body(classes = "app-center-page") {
+            main(classes = "app-card auth-card") {
                 h1 { +"Create account" }
                 p(classes = "subtitle") { +"Create a Kio account" }
 
                 if (!error.isNullOrBlank()) {
-                    p(classes = "error") { +error }
+                    p(classes = "app-error") { +error }
                 }
 
                 form(action = "/register", method = FormMethod.post) {
@@ -94,7 +105,7 @@ suspend fun CallContext.authRegisterPage(
                         htmlFor = "username"
                         +"Username"
                     }
-                    input(type = InputType.text, name = "username") {
+                    input(type = InputType.text, name = "username", classes = "app-input") {
                         id = "username"
                         autoComplete = "username"
                         autoFocus = true
@@ -105,7 +116,7 @@ suspend fun CallContext.authRegisterPage(
                         htmlFor = "nickname"
                         +"Nickname (optional)"
                     }
-                    input(type = InputType.text, name = "nickname") {
+                    input(type = InputType.text, name = "nickname", classes = "app-input") {
                         id = "nickname"
                         autoComplete = "nickname"
                     }
@@ -114,7 +125,7 @@ suspend fun CallContext.authRegisterPage(
                         htmlFor = "password"
                         +"Password"
                     }
-                    input(type = InputType.password, name = "password") {
+                    input(type = InputType.password, name = "password", classes = "app-input") {
                         id = "password"
                         autoComplete = "new-password"
                         required = true
@@ -124,13 +135,13 @@ suspend fun CallContext.authRegisterPage(
                         htmlFor = "confirmPassword"
                         +"Confirm password"
                     }
-                    input(type = InputType.password, name = "confirmPassword") {
+                    input(type = InputType.password, name = "confirmPassword", classes = "app-input") {
                         id = "confirmPassword"
                         autoComplete = "new-password"
                         required = true
                     }
 
-                    button(type = ButtonType.submit) { +"Create account" }
+                    button(type = ButtonType.submit, classes = "btn-primary auth-submit") { +"Create account" }
                 }
 
                 val loginHref = if (redirect.isNullOrBlank()) {
@@ -148,11 +159,8 @@ suspend fun CallContext.authRegisterPage(
 }
 
 private fun TagConsumer<*>.authHead(titleText: String) {
-    head {
-        meta(charset = "utf-8")
-        meta(name = "viewport", content = "width=device-width, initial-scale=1")
-        link(rel = "stylesheet", href = "/static/shared/base.css")
-        link(rel = "stylesheet", href = "/static/app/app.css")
-        title { +titleText }
-    }
+    kioHead(
+        title = titleText,
+        deferScripts = listOf("/static/app/app.js"),
+    )
 }

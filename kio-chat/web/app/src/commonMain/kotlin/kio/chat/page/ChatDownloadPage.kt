@@ -3,20 +3,18 @@ package kio.chat.page
 import kio.chat.util.Config
 import kio.http.CallContext
 import kio.http.respondHtml
+import kio.shared.kioHead
 import kotlinx.html.*
 
 suspend fun CallContext.chatDownloadPage() {
     val version = Config.ANDROID_APP_VERSION
     respondHtml {
-        head {
-            meta(charset = "utf-8")
-            meta(name = "viewport", content = "width=device-width, initial-scale=1")
-            link(rel = "stylesheet", href = "/static/shared/base.css")
-            link(rel = "stylesheet", href = Config.APP_CSS)
-            title { +"下载 Kio Chat" }
-        }
-        body(classes = "download-page") {
-            main(classes = "download-card") {
+        kioHead(
+            title = "下载 Kio Chat",
+            stylesheets = listOf(Config.APP_CSS),
+        )
+        body(classes = "app-center-page") {
+            main(classes = "app-card download-card") {
                 div(classes = "download-badge") { +"Android 客户端" }
                 h1(classes = "download-title") { +"Kio Chat" }
                 p(classes = "download-subtitle") { +"实时聊天、语音通话与通行密钥登录" }
@@ -26,11 +24,11 @@ suspend fun CallContext.chatDownloadPage() {
                     span { +"Build ${version.versionCode}" }
                 }
                 div(classes = "download-actions") {
-                    a(href = Config.ANDROID_APK_URL, classes = "download-primary-btn") {
+                    a(href = Config.ANDROID_APK_URL, classes = "btn-primary download-btn") {
                         attributes["download"] = "kio-chat.apk"
                         +"下载 APK"
                     }
-                    a(href = "/", classes = "download-secondary-link") {
+                    a(href = "/", classes = "btn-secondary download-btn") {
                         +"打开网页版"
                     }
                 }

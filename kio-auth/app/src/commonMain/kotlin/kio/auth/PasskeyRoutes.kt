@@ -17,6 +17,7 @@ import kio.http.respondText
 import kio.http.route
 import kio.postgres.conn.PgConnectionPool
 import kio.postgres.conn.useConnection
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.random.Random
@@ -100,7 +101,9 @@ private data class AssetLinkStatement(
     @Serializable
     data class AssetLinkTarget(
         val namespace: String,
+        @SerialName("package_name")
         val packageName: String,
+        @SerialName("sha256_cert_fingerprints")
         val sha256CertFingerprints: List<String>,
     )
 }

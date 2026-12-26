@@ -168,10 +168,7 @@ fun createHttpClient(): HttpClient =
                 val response = (cause as? ResponseException)?.response
                     ?: return@handleResponseExceptionWithRequest
 
-                if (
-                    response.status == HttpStatusCode.Unauthorized ||
-                    (response.status == HttpStatusCode.Found && response.headers[HttpHeaders.Location] == "/login")
-                ) {
+                if (response.status == HttpStatusCode.Unauthorized) {
                     throw LoginRequiredException()
                 }
             }

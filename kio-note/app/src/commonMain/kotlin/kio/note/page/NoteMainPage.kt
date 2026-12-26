@@ -14,6 +14,7 @@ import kio.shared.hxPushUrl
 import kio.shared.hxSwap
 import kio.shared.hxTarget
 import kio.shared.hxTrigger
+import kio.shared.kioHead
 import kotlinx.coroutines.delay
 import kotlinx.html.*
 import kotlinx.html.head
@@ -24,17 +25,11 @@ import kotlin.math.sign
 import kotlin.time.Duration.Companion.seconds
 
 fun TagConsumer<*>.kNoteHead(title: String) {
-    head {
-        meta(charset = "utf-8")
-        meta(name = "viewport", content = "width=device-width, initial-scale=1.0")
-        script(src = Config.HTMX_MIN_JS) { }
-        script(src = Config.APP_JS) { }
-        script(src = Config.HIGHLIGHT_JS) { }
-        link(rel = "stylesheet", href = "/static/shared/base.css")
-        link(rel = "stylesheet", href = Config.APP_CSS)
-        link(rel = "stylesheet", href = Config.HIGHLIGHT_CSS)
-        title { +title }
-    }
+    kioHead(
+        title = title,
+        stylesheets = listOf(Config.APP_CSS, Config.HIGHLIGHT_CSS),
+        scripts = listOf(Config.HTMX_MIN_JS, Config.APP_JS, Config.HIGHLIGHT_JS),
+    )
 }
 
 context(authConfig: AuthConfig)

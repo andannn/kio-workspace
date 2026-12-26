@@ -10,28 +10,19 @@ import kio.shared.*
 import kotlinx.html.*
 
 fun TagConsumer<*>.roomAsideMenu(selectedRoomId: Long? = null, logoutUrl: String) {
-    header(classes = "sidebar-header") {
-        div(classes = "sidebar-header-top") {
-            h1(classes = "sidebar-title") { +"Kio Chat" }
-            div(classes = "sidebar-actions") {
-                button(type = ButtonType.button, classes = "icon-action-btn") {
-                    attributes["aria-label"] = "加入聊天室"
-                    attributes["title"] = "加入聊天室"
-                    attributes["onclick"] = "document.getElementById('join-room-dialog')?.showModal()"
-                    +"+"
-                }
-                button(type = ButtonType.button, classes = "icon-action-btn") {
-                    attributes["aria-label"] = "新建聊天室"
-                    attributes["title"] = "新建聊天室"
-                    attributes["onclick"] = "document.getElementById('create-room-dialog')?.showModal()"
-                    +"✎"
-                }
-            }
+    sidebarHeader(title = "Kio Chat") {
+        sidebarIconButton(ariaLabel = "加入聊天室") {
+            attributes["onclick"] = "document.getElementById('join-room-dialog')?.showModal()"
+            +"+"
         }
-        createRoomModal()
-        joinRoomModal()
-        p(classes = "section-title") { +"聊天室" }
+        sidebarIconButton(ariaLabel = "新建聊天室") {
+            attributes["onclick"] = "document.getElementById('create-room-dialog')?.showModal()"
+            +"✎"
+        }
     }
+    createRoomModal()
+    joinRoomModal()
+    p(classes = "section-title") { +"聊天室" }
     nav(classes = "sidebar-content") {
         attributes["aria-label"] = "聊天室"
         div {
@@ -46,101 +37,73 @@ fun TagConsumer<*>.roomAsideMenu(selectedRoomId: Long? = null, logoutUrl: String
     footer(classes = "sidebar-footer") {
         roomJoinRequestsButton()
         roomJoinRequestsDialog()
-        a(href = "/download", classes = "logout-button") {
-            +"下载 Android 客户端"
-        }
-        form(action = logoutUrl, method = FormMethod.post) {
-            button(type = ButtonType.submit, classes = "logout-button") {
-                +"退出登录"
-            }
-        }
+        appSidebarFooterLink(href = "/download", label = "下载 Android 客户端")
+        logoutFormButton(logoutUrl = logoutUrl)
     }
 }
 
 private fun TagConsumer<*>.createRoomModal() {
-    dialog(classes = "app-dialog") {
-        id = "create-room-dialog"
-        div(classes = "dialog-content") {
-            header(classes = "dialog-header") {
-                h2 { +"创建聊天室" }
-                button(type = ButtonType.button, classes = "members-close") {
-                    attributes["aria-label"] = "关闭"
-                    attributes["onclick"] = "this.closest('dialog').close()"
-                    +"×"
+    appDialog(dialogId = "create-room-dialog", title = "创建聊天室") {
+        form {
+            hxPost = "/rooms"
+            hxTarget = "#create-room-result"
+            hxSwap = "innerHTML"
+            attributes["hx-disabled-elt"] = "find button"
+            hxOnAfterRequest = "if (event.detail.successful) { this.reset(); document.getElementById('create-room-dialog')?.close(); }"
+            div(classes = "dialog-form-field") {
+                label {
+                    +"聊天室名称"
+                    textInput(classes = "dialog-input") {
+                        name = "name"
+                        required = true
+                        placeholder = "给聊天室起个名字"
+                    }
                 }
             }
-            form {
-                hxPost = "/rooms"
-                hxTarget = "#create-room-result"
-                hxSwap = "innerHTML"
-                attributes["hx-disabled-elt"] = "find button"
-                hxOnAfterRequest = "if (event.detail.successful) { this.reset(); document.getElementById('create-room-dialog')?.close(); }"
-                div(classes = "dialog-form-field") {
-                    label {
-                        +"聊天室名称"
-                        textInput(classes = "dialog-input") {
-                            name = "name"
-                            required = true
-                            placeholder = "给聊天室起个名字"
-                        }
-                    }
+            div(classes = "dialog-actions") {
+                button(type = ButtonType.button, classes = "btn-secondary") {
+                    attributes["onclick"] = "this.closest('dialog').close()"
+                    +"取消"
                 }
-                div(classes = "dialog-actions") {
-                    button(type = ButtonType.button, classes = "btn-secondary") {
-                        attributes["onclick"] = "this.closest('dialog').close()"
-                        +"取消"
-                    }
-                    button(type = ButtonType.submit, classes = "btn-primary") { +"创建" }
-                }
-                div {
-                    id = "create-room-result"
-                    attributes["role"] = "status"
-                }
+                button(type = ButtonType.submit, classes = "btn-primary") { +"创建" }
+            }
+            div {
+                id = "create-room-result"
+                attributes["role"] = "status"
             }
         }
     }
 }
 
 private fun TagConsumer<*>.joinRoomModal() {
-    dialog(classes = "app-dialog") {
-        id = "join-room-dialog"
-        div(classes = "dialog-content") {
-            header(classes = "dialog-header") {
-                h2 { +"加入聊天室" }
-                button(type = ButtonType.button, classes = "members-close") {
-                    attributes["aria-label"] = "关闭"
-                    attributes["onclick"] = "this.closest('dialog').close()"
-                    +"×"
+    appDialog(dialogId = "join-room-dialog", title = "加入聊天室") {
+        form {
+            hxPost = "/rooms/join-requests"
+            hxTarget = "#join-room-result"
+            hxSwap = "innerHTML"
+            attributes["hx-disabled-elt"] = "find button"
+            hxOnAfterRequest = "if (event.detail.successful) { this.reset(); }"
+            div(classes = "dialog-form-field") {
+                label {
+                    +"房间 ID"
+                    numberInput(classes = "dialog-input") {
+                        name = "roomId"
+                        required = true
+                        min = "1"
+                        placeholder = "输入房间 ID"
+                    }
                 }
             }
-            form {
-                hxPost = "/rooms/join-requests"
-                hxTarget = "#join-room-result"
-                hxSwap = "innerHTML"
-                attributes["hx-disabled-elt"] = "find button"
-                hxOnAfterRequest = "if (event.detail.successful) { this.reset(); }"
-                div(classes = "dialog-form-field") {
-                    label {
-                        +"房间 ID"
-                        numberInput(classes = "dialog-input") {
-                            name = "roomId"
-                            required = true
-                            min = "1"
-                            placeholder = "输入房间 ID"
-                        }
-                    }
+            div(classes = "dialog-actions") {
+                button(type = ButtonType.button, classes = "btn-secondary") {
+                    attributes["onclick"] = "this.closest('dialog').close()"
+                    +"取消"
                 }
-                div(classes = "dialog-actions") {
-                    button(type = ButtonType.button, classes = "btn-secondary") {
-                        attributes["onclick"] = "this.closest('dialog').close()"
-                        +"取消"
-                    }
-                    button(type = ButtonType.submit, classes = "btn-primary") { +"发送申请" }
-                }
-                div {
-                    id = "join-room-result"
-                    attributes["role"] = "status"
-                }
+                button(type = ButtonType.submit, classes = "btn-primary") { +"发送申请" }
+            }
+            div {
+                id = "join-room-result"
+                attributes["role"] = "status"
             }
         }
     }
@@ -151,10 +114,10 @@ fun TagConsumer<*>.roomList(rooms: List<Room>, selectedRoomId: Long?) {
 }
 
 fun TagConsumer<*>.roomItem(room: Room, selected: Boolean = false, outOfBand: Boolean = false) {
-    div(classes = "room-item") {
+    div(classes = "side-item room-item") {
         id = "room-link-${room.id}"
         if (outOfBand) hxSwapOob = "outerHTML"
-        button(type = ButtonType.button, classes = "room-link") {
+        button(type = ButtonType.button, classes = "side-item-link room-link") {
             hxGet = "/rooms/${room.id}/content"
             hxTarget = "#room-content"
             hxSwap = "innerHTML"
@@ -164,31 +127,24 @@ fun TagConsumer<*>.roomItem(room: Room, selected: Boolean = false, outOfBand: Bo
                 document.querySelectorAll('.room-link[aria-current="page"]').forEach(el => el.removeAttribute('aria-current'));
                 this.setAttribute('aria-current', 'page');
             """.trimIndent()
-            span(classes = "room-name") { +room.name }
+            span(classes = "side-item-name room-name") { +room.name }
         }
         roomItemOptionsMenu(room.id)
     }
 }
 
 private fun TagConsumer<*>.roomItemOptionsMenu(roomId: Long) {
-    details(classes = "menu room-item-menu") {
-        summary(classes = "menu-trigger") {
-            attributes["aria-label"] = "聊天室选项"
-            +"⋯"
-        }
-        div(classes = "menu-popup") {
-            button(type = ButtonType.button, classes = "menu-item") {
-                hxPost = "/rooms/$roomId/name-editing"
-                hxTarget = "closest .room-item"
-                hxSwap = "outerHTML"
-                +"修改名称"
-            }
+    sideItemMenu(ariaLabel = "聊天室选项") {
+        sideMenuItem(label = "修改名称") {
+            hxPost = "/rooms/$roomId/name-editing"
+            hxTarget = "closest .room-item"
+            hxSwap = "outerHTML"
         }
     }
 }
 
 fun TagConsumer<*>.roomNameEditor(room: Room) {
-    div(classes = "room-item room-item-editing") {
+    div(classes = "side-item room-item room-item-editing") {
         id = "room-link-${room.id}"
         textInput(classes = "room-name-input") {
             name = "name"
@@ -427,30 +383,24 @@ private fun TagConsumer<*>.roomJoinRequestsButton() {
 }
 
 private fun TagConsumer<*>.roomJoinRequestsDialog() {
-    dialog(classes = "app-dialog join-requests-dialog") {
-        id = "join-requests-dialog"
-        attributes["aria-labelledby"] = "join-requests-title"
-        div(classes = "dialog-content") {
-            header(classes = "dialog-header") {
-                h2 { id = "join-requests-title"; +"入群申请" }
-                button(type = ButtonType.button, classes = "members-close") {
-                    attributes["aria-label"] = "关闭申请列表"
-                    attributes["onclick"] = "this.closest('dialog')?.close()"
-                    +"×"
-                }
-            }
-            div {
-                id = "join-request-result"
-                attributes["aria-live"] = "polite"
-            }
-            div {
-                id = "room-join-requests"
-                hxGet = "/rooms/join-requests"
-                hxTrigger = "load"
-                hxSwap = "innerHTML"
-                attributes["hx-headers"] = """{"Accept":"text/html"}"""
-                attributes["hx-sync"] = "this:replace"
-            }
+    appDialog(
+        dialogId = "join-requests-dialog",
+        title = "入群申请",
+        closeLabel = "关闭申请列表",
+        dialogClasses = "app-dialog join-requests-dialog",
+        titleId = "join-requests-title",
+    ) {
+        div {
+            id = "join-request-result"
+            attributes["aria-live"] = "polite"
+        }
+        div {
+            id = "room-join-requests"
+            hxGet = "/rooms/join-requests"
+            hxTrigger = "load"
+            hxSwap = "innerHTML"
+            attributes["hx-headers"] = """{"Accept":"text/html"}"""
+            attributes["hx-sync"] = "this:replace"
         }
     }
 }

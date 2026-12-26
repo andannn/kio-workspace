@@ -1,6 +1,6 @@
-import kio.shared.DbEnv
+package kio.shared
 
-internal actual suspend fun recordSchemaTo(
+actual suspend fun recordSchemaTo(
     path: String,
     env: DbEnv,
 ) {

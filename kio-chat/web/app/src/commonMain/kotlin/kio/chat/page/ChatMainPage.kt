@@ -9,18 +9,12 @@ import kio.shared.*
 import kotlinx.html.*
 
 fun TagConsumer<*>.chatHead(title: String) {
-    head {
-        meta(charset = "utf-8")
-        meta(name = "viewport", content = "width=device-width, initial-scale=1")
-        script(src = Config.HTMX_MIN_JS) { }
-        script(src = Config.HTMX_WS_JS) { }
-        script(src = Config.APP_JS) { attributes["defer"] = "defer" }
-        script(src = Config.VOICE_JS) { attributes["defer"] = "defer" }
-        script(src = Config.WEBRTC_JS) { attributes["defer"] = "defer" }
-        link(rel = "stylesheet", href = "/static/shared/base.css")
-        link(rel = "stylesheet", href = Config.APP_CSS)
-        title { +title }
-    }
+    kioHead(
+        title = title,
+        stylesheets = listOf(Config.APP_CSS),
+        scripts = listOf(Config.HTMX_MIN_JS, Config.HTMX_WS_JS),
+        deferScripts = listOf(Config.APP_JS, Config.VOICE_JS, Config.WEBRTC_JS),
+    )
 }
 
 context(authConfig: AuthConfig)

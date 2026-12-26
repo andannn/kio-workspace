@@ -2,7 +2,6 @@
 -- PostgreSQL database dump
 --
 
-\restrict kFYLpOI1yB0zLFlIDRCdGGiy1Gaj1Zh8bJxlQxnrFUDrgXBpyP7IPggU8OetCp0
 
 -- Dumped from database version 17.12 (Debian 17.12-1.pgdg13+1)
 -- Dumped by pg_dump version 18.3
@@ -32,9 +31,9 @@ CREATE TABLE public.sessions (
     user_id bigint NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.sessions ALTER COLUMN id SET (pg_attver=35482104);
-ALTER TABLE ONLY public.sessions ALTER COLUMN user_id SET (pg_attver=35482104);
-ALTER TABLE ONLY public.sessions ALTER COLUMN create_at SET (pg_attver=35482104);
+ALTER TABLE ONLY public.sessions ALTER COLUMN id SET (pg_attver=40379600);
+ALTER TABLE ONLY public.sessions ALTER COLUMN user_id SET (pg_attver=40379600);
+ALTER TABLE ONLY public.sessions ALTER COLUMN create_at SET (pg_attver=40379600);
 
 
 --
@@ -47,10 +46,10 @@ CREATE TABLE public.users (
     password_hash text NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.users ALTER COLUMN id SET (pg_attver=35464464);
-ALTER TABLE ONLY public.users ALTER COLUMN username SET (pg_attver=35464464);
-ALTER TABLE ONLY public.users ALTER COLUMN password_hash SET (pg_attver=35464464);
-ALTER TABLE ONLY public.users ALTER COLUMN create_at SET (pg_attver=35464464);
+ALTER TABLE ONLY public.users ALTER COLUMN id SET (pg_attver=40361936);
+ALTER TABLE ONLY public.users ALTER COLUMN username SET (pg_attver=40361936);
+ALTER TABLE ONLY public.users ALTER COLUMN password_hash SET (pg_attver=40361936);
+ALTER TABLE ONLY public.users ALTER COLUMN create_at SET (pg_attver=40361936);
 
 
 --
@@ -115,5 +114,4 @@ ALTER TABLE ONLY public.sessions
 -- PostgreSQL database dump complete
 --
 
-\unrestrict kFYLpOI1yB0zLFlIDRCdGGiy1Gaj1Zh8bJxlQxnrFUDrgXBpyP7IPggU8OetCp0
 
