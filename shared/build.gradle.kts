@@ -45,6 +45,8 @@ val authPublicPortProp = propOrDefault("kio.auth.publicPort", "8081")
 val authInternalPortProp = propOrDefault("kio.auth.internalPort", "8082")
 val chatHostProp = propOrDefault("kio.chat.host", "127.0.0.1")
 val chatPortProp = propOrDefault("kio.chat.port", "7879")
+val drawHostProp = propOrDefault("kio.draw.host", "127.0.0.1")
+val drawPortProp = propOrDefault("kio.draw.port", "8083")
 
 val generateAppConfig by tasks.registering {
     val outputDir = layout.buildDirectory.dir("generated/appConfig")
@@ -56,6 +58,8 @@ val generateAppConfig by tasks.registering {
     val ai = authInternalPortProp
     val ch = chatHostProp
     val cp = chatPortProp
+    val dh = drawHostProp
+    val dp = drawPortProp
     inputs.property("dataSource", ds)
     inputs.property("noteHost", nh)
     inputs.property("notePort", np)
@@ -64,6 +68,8 @@ val generateAppConfig by tasks.registering {
     inputs.property("authInternalPort", ai)
     inputs.property("chatHost", ch)
     inputs.property("chatPort", cp)
+    inputs.property("drawHost", dh)
+    inputs.property("drawPort", dp)
     outputs.dir(outputDir)
     doLast {
         val file = outputDir.get().file("kio/shared/AppConfig.kt").asFile
@@ -80,6 +86,8 @@ val generateAppConfig by tasks.registering {
             const val KIO_AUTH_INTERNAL_PORT = ${ai.get().toInt()}
             const val KIO_CHAT_HOST = "${ch.get()}"
             const val KIO_CHAT_PORT = ${cp.get().toInt()}
+            const val KIO_DRAW_HOST = "${dh.get()}"
+            const val KIO_DRAW_PORT = ${dp.get().toInt()}
             """.trimIndent() + "\n"
         )
     }
