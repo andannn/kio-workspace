@@ -97,5 +97,6 @@ internal fun parseSessionResponse(rawResponse: String): AuthUser? {
     val params = parseQueryString(body)
     val userId = params["userId"]?.toLongOrNull() ?: return null
     val username = params["username"] ?: return null
-    return AuthUser(userId = userId, username = username)
+    val nickname = params["nickname"] ?: username
+    return AuthUser(userId = userId, username = username, nickname = nickname)
 }

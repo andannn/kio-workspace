@@ -3,44 +3,50 @@ package kio.note.components
 import kio.note.domain.Note
 import kio.note.domain.NoteBlock
 import kio.note.domain.NoteFolder
-import kio.note.util.hxDelete
-import kio.note.util.hxGet
-import kio.note.util.hxInclude
-import kio.note.util.hxPatch
-import kio.note.util.hxPost
-import kio.note.util.hxPushUrl
-import kio.note.util.hxSwap
-import kio.note.util.hxTarget
-import kio.note.util.hxTrigger
-import kio.note.util.hxVals
+import kio.shared.hxDelete
+import kio.shared.hxGet
+import kio.shared.hxInclude
+import kio.shared.hxPatch
+import kio.shared.hxPost
+import kio.shared.hxPushUrl
+import kio.shared.hxSwap
+import kio.shared.hxTarget
+import kio.shared.hxTrigger
+import kio.shared.hxVals
+import kio.shared.logoutFormButton
+import kio.shared.sideItemMenu
+import kio.shared.sideMenuItem
+import kio.shared.sideMenuLink
+import kio.shared.sidebarHeader
+import kio.shared.sidebarIconButton
 import kotlinx.html.*
 
 fun TagConsumer<*>.noteMainContentEmpty() {
     p(classes = "note-editor-empty") { +"Select a note" }
 }
 
-fun TagConsumer<*>.noteAsideMenu(selectedNoteId: Long? = null) {
+fun TagConsumer<*>.noteAsideMenu(selectedNoteId: Long? = null, logoutUrl: String) {
 
     val noteListId = "note-list-items"
 
-    div(classes = "sidebar-header") {
-        h1(classes = "sidebar-title") { +"Knote" }
-
-        button(classes = "new-note-button") {
+    sidebarHeader(title = "Knote") {
+        sidebarIconButton(ariaLabel = "New Folder") {
+            hxPost = "/notes/folders"
+            hxTarget = "#folder_items"
+            hxSwap = "afterbegin"
+            +"+"
+        }
+        sidebarIconButton(ariaLabel = "New Note") {
             hxPost = "/notes"
             hxTarget = "#$noteListId"
             hxSwap = "afterbegin"
             attributes["hx-on:click"] =
                 """
-            document.querySelectorAll('.note-item.selected')
-                .forEach(it => it.classList.remove('selected'))
-            """.trimIndent()
-
-            span {
-                +"＋New note"
-            }
+                document.querySelectorAll('.note-item.selected')
+                    .forEach(it => it.classList.remove('selected'))
+                """.trimIndent()
+            +"✎"
         }
-
     }
 
     div(classes = "sidebar-content") {
@@ -87,17 +93,10 @@ fun TagConsumer<*>.noteAsideMenu(selectedNoteId: Long? = null) {
     }
 
     div(classes = "sidebar-footer") {
-        button(classes = "logout-button") {
-            type = ButtonType.button
-            hxPost = "/logout"
-            hxSwap = "none"
-            span(classes = "logout-icon") {
-                attributes["aria-hidden"] = "true"
-                unsafe {
-                    raw("""<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H5v14h4M14 8l4 4-4 4M9 12h9"/></svg>""")
-                }
+        logoutFormButton(logoutUrl = logoutUrl, label = "Logout") {
+            unsafe {
+                raw("""<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H5v14h4M14 8l4 4-4 4M9 12h9"/></svg>""")
             }
-            +"Logout"
         }
     }
 }
@@ -122,10 +121,12 @@ fun TagConsumer<*>.trashNoteList(notes: List<Note>) {
 }
 
 fun TagConsumer<*>.trashNoteItem(note: Note) {
-    li(classes = "note-item trash-note-item") {
+    li(classes = "side-item note-item trash-note-item") {
         id = "trash-note-${note.id}"
-        span(classes = "note-item-open") {
-            +(note.title.ifEmpty { "Untitled" })
+        span(classes = "side-item-link note-item-open") {
+            span(classes = "side-item-name") {
+                +(note.title.ifEmpty { "Untitled" })
+            }
         }
         button(classes = "trash-restore-btn", type = ButtonType.button) {
             hxPost = "/notes/${note.id}/restore"
@@ -187,13 +188,13 @@ fun TagConsumer<*>.noteItem(
     selected: Boolean = false,
     folder: NoteFolder? = null,
 ) {
-    li(classes = "note-item") {
+    li(classes = "side-item note-item") {
         val noteId = "note-${note.id}"
         id = noteId
 
         if (selected) classes += setOf("selected")
 
-        button(classes = "note-item-open") {
+        button(classes = "side-item-link note-item-open") {
             hxGet = "/notes/${note.id}/editor"
             hxTarget = "#note-content"
             hxSwap = "innerHTML"
@@ -204,7 +205,7 @@ fun TagConsumer<*>.noteItem(
                     .forEach(it => it.classList.remove('selected'));
                 this.closest('.note-item').classList.add('selected');
                 """.trimIndent()
-            +note.title
+            span(classes = "side-item-name") { +note.title }
         }
 
         noteItemOptionsMenu(note.id, folder)
@@ -734,65 +735,46 @@ private fun TagConsumer<*>.folderSectionOptionsMenu() {
 }
 
 private fun TagConsumer<*>.folderItemOptionsMenu(folderId: Long) {
-    details(classes = "menu folder-item-menu") {
-        summary(classes = "menu-trigger") {
-            attributes["aria-label"] = "Folder options"
-            +"⋯"
+    sideItemMenu(
+        ariaLabel = "Folder options",
+        menuClasses = "menu side-item-menu folder-item-menu",
+    ) {
+        sideMenuItem(label = "Edit Name") {
+            hxPost = "/notes/folders/$folderId/name-editing"
+            hxTarget = "closest .note-folder"
+            hxSwap = "outerHTML"
+            attributes["onclick"] = "closeMenu(this)"
         }
 
-        div(classes = "menu-popup") {
-            button(classes = "menu-item") {
-                hxPost = "/notes/folders/$folderId/name-editing"
-                hxTarget = "closest .note-folder"
-                hxSwap = "outerHTML"
-                attributes["onclick"] = "closeMenu(this)"
-                +"Edit Name"
-            }
+        sideMenuLink(href = "/notes/folders/$folderId/export", label = "Export") {
+            attributes["onclick"] = "closeMenu(this)"
+        }
 
-            a(
-                href = "/notes/folders/$folderId/export",
-                classes = "menu-item"
-            ) {
-                attributes["onclick"] = "closeMenu(this)"
-                +"Export"
-            }
+        hr {}
 
-            hr {}
-
-            button(classes = "menu-item") {
-                attributes["onclick"] = "closeMenu(this)"
-                hxDelete = "/notes/folders/${folderId}"
-                hxTarget = "closest .note-folder"
-                hxSwap = "delete"
-                +"Delete"
-            }
+        sideMenuItem(label = "Delete", danger = true) {
+            attributes["onclick"] = "closeMenu(this)"
+            hxDelete = "/notes/folders/${folderId}"
+            hxTarget = "closest .note-folder"
+            hxSwap = "delete"
         }
     }
 }
 
 private fun TagConsumer<*>.noteItemOptionsMenu(noteId: Long, folder: NoteFolder?) {
-    details(classes = "menu note-item-menu") {
-        summary(classes = "menu-trigger") {
-            attributes["aria-label"] = "Note options"
-            +"⋯"
+    sideItemMenu(
+        ariaLabel = "Note options",
+        menuClasses = "menu side-item-menu note-item-menu",
+    ) {
+        sideMenuLink(href = "/notes/$noteId/export", label = "Export") {
+            attributes["onclick"] = "closeMenu(this)"
         }
-
-        div(classes = "menu-popup") {
-            a(
-                href = "/notes/$noteId/export",
-                classes = "menu-item"
-            ) {
-                attributes["onclick"] = "closeMenu(this)"
-                +"Export"
-            }
-            button(classes = "menu-item") {
-                hxDelete = "/notes/${noteId}"
-                hxSwap = "delete"
-                hxTarget = "closest .note-item"
-                hxInclude = "#current-note-id"
-
-                +"Delete"
-            }
+        sideMenuItem(label = "Delete", danger = true) {
+            hxDelete = "/notes/${noteId}"
+            hxSwap = "delete"
+            hxTarget = "closest .note-item"
+            hxInclude = "#current-note-id"
+        }
 
             hr {}
 
@@ -829,7 +811,6 @@ private fun TagConsumer<*>.noteItemOptionsMenu(noteId: Long, folder: NoteFolder?
             }
         }
     }
-}
 
 private fun TagConsumer<*>.addBlockMenu(
     blockContainerId: String,

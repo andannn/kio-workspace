@@ -1,5 +1,6 @@
 package kio.auth
 
+import io.ktor.http.HttpHeaders
 import kio.async.io.ServerSocket
 import kio.shared.CURRENT_DATA_SOURCE
 import kio.shared.DataSourceType
@@ -9,6 +10,7 @@ import kio.http.AsyncLoggingBackEnd
 import kio.http.CallId
 import kio.http.DefaultExceptionHandler
 import kio.http.Route
+import kio.http.staticResource
 import kio.tls.pem
 import kio.tls.withServerTls
 import kotlinx.coroutines.CoroutineScope
@@ -39,10 +41,24 @@ suspend fun CoroutineScope.authApp(
         env = env,
     ) {
         inject(CallId { Uuid.random().toString() }, DefaultExceptionHandler) {
+            val cookieSecure = DATA_SOURCE == DataSourceType.PRODUCTION
             authPublicRoutes(
                 pool = pool,
                 env = env,
-                cookieSecure = DATA_SOURCE == DataSourceType.PRODUCTION,
+                cookieSecure = cookieSecure,
+            )
+            passkeyAuthRoutes(
+                pool = pool,
+                env = env,
+                cookieSecure = cookieSecure,
+            )
+
+            staticResource(
+                remotePath = "/",
+                basePackage = "resource",
+                configHeaders = {
+                    append(HttpHeaders.CacheControl, "no-cache")
+                },
             )
         }
     }
@@ -55,8 +71,6 @@ private suspend fun CoroutineScope.setupServer(
     block: suspend Route.() -> Unit,
 ) {
     when (dataSource) {
-        DataSourceType.MOCK -> error("MOCK is not supported in kio-auth")
-
         DataSourceType.LOCAL_DB -> {
             httpServer(serverSocket = serverSocket) {
                 block()

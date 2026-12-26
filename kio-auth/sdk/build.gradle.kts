@@ -18,6 +18,7 @@ kotlin {
             implementation(libs.kio.poller.uring)
         }
         commonMain.dependencies {
+            implementation(project(":shared"))
             api(libs.kio.http)
             api(libs.kio.io)
         }

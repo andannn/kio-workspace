@@ -1,6 +1,7 @@
 import kio.note.db.migrations
 import kio.shared.DbEnv
 import kio.shared.openPgConnection
+import kio.shared.recordSchemaTo
 import kio.shared.requireDbEnv
 import kio.postgres.migration.MigrationResult
 import kio.postgres.migration.migrate
@@ -27,8 +28,3 @@ suspend fun CoroutineScope.doMigration(): Boolean {
 
     return result is MigrationResult.Success
 }
-
-internal expect suspend fun recordSchemaTo(
-    path: String,
-    env: DbEnv,
-)

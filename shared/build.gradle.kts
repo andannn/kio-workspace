@@ -17,6 +17,7 @@ kotlin {
                 api(libs.kio.tls)
                 api(libs.kio.postgres.connection)
                 api(libs.kio.io)
+                api(libs.kotlinx.serialization.json)
             }
         }
         commonTest.dependencies {
@@ -42,6 +43,8 @@ val notePortProp = propOrDefault("kio.note.port", "8080")
 val authHostProp = propOrDefault("kio.auth.host", "127.0.0.1")
 val authPublicPortProp = propOrDefault("kio.auth.publicPort", "8081")
 val authInternalPortProp = propOrDefault("kio.auth.internalPort", "8082")
+val chatHostProp = propOrDefault("kio.chat.host", "127.0.0.1")
+val chatPortProp = propOrDefault("kio.chat.port", "7879")
 
 val generateAppConfig by tasks.registering {
     val outputDir = layout.buildDirectory.dir("generated/appConfig")
@@ -51,12 +54,16 @@ val generateAppConfig by tasks.registering {
     val ah = authHostProp
     val ap = authPublicPortProp
     val ai = authInternalPortProp
+    val ch = chatHostProp
+    val cp = chatPortProp
     inputs.property("dataSource", ds)
     inputs.property("noteHost", nh)
     inputs.property("notePort", np)
     inputs.property("authHost", ah)
     inputs.property("authPublicPort", ap)
     inputs.property("authInternalPort", ai)
+    inputs.property("chatHost", ch)
+    inputs.property("chatPort", cp)
     outputs.dir(outputDir)
     doLast {
         val file = outputDir.get().file("kio/shared/AppConfig.kt").asFile
@@ -71,6 +78,8 @@ val generateAppConfig by tasks.registering {
             const val KIO_AUTH_HOST = "${ah.get()}"
             const val KIO_AUTH_PUBLIC_PORT = ${ap.get().toInt()}
             const val KIO_AUTH_INTERNAL_PORT = ${ai.get().toInt()}
+            const val KIO_CHAT_HOST = "${ch.get()}"
+            const val KIO_CHAT_PORT = ${cp.get().toInt()}
             """.trimIndent() + "\n"
         )
     }

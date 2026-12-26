@@ -1,13 +1,15 @@
 package kio.note
 
 import io.ktor.http.*
+import kio.auth.sdk.AuthConfig
+import kio.auth.sdk.requireAuthUser
 import kio.compression.writeZip
 import kio.http.*
 import kio.note.components.*
 import kio.note.domain.BlockType
 import kio.note.domain.Repository
 import kio.note.page.noteMainPage
-import kio.note.util.hxSwapOob
+import kio.shared.hxSwapOob
 import kio.note.util.writeMarkdownFolder
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
@@ -18,7 +20,7 @@ import kotlinx.html.title
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
-context(_: Repository)
+context(_: Repository, _: AuthConfig)
 fun Route.notesRoute() {
     route("/notes") {
         post { call -> call.handleNewNote() }
@@ -89,7 +91,7 @@ private data class CoroutineNoteId(
 
 context(repo: Repository)
 private suspend fun CallContext.handleGetNoteList() {
-    val notes = repo.getAllNoteMetaData(requireSession().userId)
+    val notes = repo.getAllNoteMetaData(requireAuthUser().userId)
     val selectedNoteId = requestParameters["selectedNoteId"]
     respondHtml {
         noteList(notes, selectedNoteId)
@@ -98,8 +100,8 @@ private suspend fun CallContext.handleGetNoteList() {
 
 context(repo: Repository)
 private suspend fun CallContext.handleNewNote() {
-    val note = repo.createNewNoteForUser(requireSession().userId)
-    val noteBlock = repo.addBlockAfter(userId = requireSession().userId, noteId = note.id, blockId = null, type = BlockType.TEXT)!!
+    val note = repo.createNewNoteForUser(requireAuthUser().userId)
+    val noteBlock = repo.addBlockAfter(userId = requireAuthUser().userId, noteId = note.id, blockId = null, type = BlockType.TEXT)!!
     val newNote = note.copy(blocks = mutableListOf(noteBlock))
     respondHtml(
         configHeaders = {
@@ -127,7 +129,7 @@ private suspend fun CallContext.handleChangeTitle() {
         return
     }
 
-    val note = repo.changeNoteTitleById(userId = requireSession().userId, id, newTitle)
+    val note = repo.changeNoteTitleById(userId = requireAuthUser().userId, id, newTitle)
     if (note == null) {
         respond(HttpStatusCode.NotFound)
         return
@@ -145,7 +147,7 @@ private suspend fun CallContext.handleChangeTitle() {
 
 context(repo: Repository)
 private suspend fun CallContext.handleGetTrashNotes() {
-    val notes = repo.getTrashNotes(requireSession().userId)
+    val notes = repo.getTrashNotes(requireAuthUser().userId)
     respondHtml {
         trashNoteList(notes)
     }
@@ -153,7 +155,7 @@ private suspend fun CallContext.handleGetTrashNotes() {
 
 context(repo: Repository)
 private suspend fun CallContext.handleRestoreNote() {
-    val userId = requireSession().userId
+    val userId = requireAuthUser().userId
     val noteId = requireNoteId()
     val restored = repo.restoreNoteById(userId, noteId)
     if (restored == null) {
@@ -181,7 +183,7 @@ private suspend fun CallContext.handleRestoreNote() {
 
 context(repo: Repository)
 private suspend fun CallContext.handleDeleteNote() {
-    val userId = requireSession().userId
+    val userId = requireAuthUser().userId
     val idToDelete = requireNoteId()
     val currentNoteId = requestParameters["currentNoteId"]?.toLongOrNull()
 
@@ -211,7 +213,7 @@ context(repo: Repository)
 private suspend fun CallContext.handleGetNote() {
     val id = requireNoteId()
 
-    val note = repo.getNoteById(requireSession().userId, id)
+    val note = repo.getNoteById(requireAuthUser().userId, id)
     if (note == null) {
         respond(HttpStatusCode.NotFound)
         return
@@ -226,13 +228,13 @@ private suspend fun CallContext.handleGetNote() {
 context(repo: Repository)
 private suspend fun CallContext.handleChangeFolder() {
     val folderId = requestParameters["folderId"]?.toLongOrNull()
-    val note = repo.changeNoteFolder(userId = requireSession().userId, requireNoteId(), folderId)
+    val note = repo.changeNoteFolder(userId = requireAuthUser().userId, requireNoteId(), folderId)
     if (note == null) {
         respond(HttpStatusCode.NotFound)
         return
     }
 
-    val userId = requireSession().userId
+    val userId = requireAuthUser().userId
     val folders = repo.getAllNoteFolder(userId)
     respondHtml {
         ul {
@@ -246,7 +248,7 @@ private suspend fun CallContext.handleChangeFolder() {
 context(repo: Repository)
 private suspend fun CallContext.handleGetMoveTargetFolders() {
     val noteId = requireNoteId()
-    val userId = requireSession().userId
+    val userId = requireAuthUser().userId
     val note = repo.getNoteById(userId, noteId)
     if (note == null) {
         respond(HttpStatusCode.NotFound)
@@ -254,7 +256,7 @@ private suspend fun CallContext.handleGetMoveTargetFolders() {
     }
     val noteFolder = repo.getNoteFolderByNoteId(userId, noteId)
     val excludedFolderIds = noteFolder?.id?.let { listOf(it) } ?: emptyList()
-    val folders = repo.getAllNoteFolder(requireSession().userId, excludedFolderIds)
+    val folders = repo.getAllNoteFolder(requireAuthUser().userId, excludedFolderIds)
     respondHtml { moveTargetFolderList(noteId, folders) }
 }
 
@@ -269,7 +271,7 @@ private suspend fun CallContext.handleAddFirstBlock() {
     }
 
     val block = repo.addBlockAfter(
-        userId = requireSession().userId,
+        userId = requireAuthUser().userId,
         noteId = noteId,
         blockId = null,
         type = type,
@@ -287,7 +289,7 @@ private suspend fun CallContext.handleAddFirstBlock() {
 
 context(repo: Repository)
 private suspend fun CallContext.handleExportNote() {
-    val note = repo.getNoteById(requireSession().userId, requireNoteId())
+    val note = repo.getNoteById(requireAuthUser().userId, requireNoteId())
     if (note == null) {
         respond(HttpStatusCode.NotFound)
         return
@@ -300,7 +302,7 @@ private suspend fun CallContext.handleExportNote() {
         }
     ) { sink ->
         sink.writeZip {
-            writeMarkdownFolder(null, note, blocksGetter = { repo.getNoteBlocksFlow(userId = requireSession().userId, it) })
+            writeMarkdownFolder(null, note, blocksGetter = { repo.getNoteBlocksFlow(userId = requireAuthUser().userId, it) })
         }
     }
 }
@@ -314,7 +316,7 @@ private suspend fun CallContext.handleAddNoteTag() {
         return
     }
 
-    val userId = requireSession().userId
+    val userId = requireAuthUser().userId
     val noteId = requireNoteId()
 
     val result = repo.addNoteTag(userId, noteId, tag)
@@ -335,7 +337,7 @@ private suspend fun CallContext.handleDeleteNoteTag() {
         return
     }
 
-    val userId = requireSession().userId
+    val userId = requireAuthUser().userId
     val noteId = requireNoteId()
 
     val result = repo.removeNoteTag(userId, noteId, tag)
@@ -351,7 +353,7 @@ private suspend fun CallContext.handleDeleteNoteTag() {
 context(repo: Repository)
 private suspend fun CallContext.handleNoteTagEditor() {
     val noteId = requireNoteId()
-    if (repo.getNoteById(requireSession().userId, noteId) == null) {
+    if (repo.getNoteById(requireAuthUser().userId, noteId) == null) {
         respond(HttpStatusCode.NotFound)
         return
     }

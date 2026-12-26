@@ -1,0 +1,46 @@
+package kio.chat.page
+
+import kio.auth.sdk.AuthConfig
+import kio.chat.components.roomAsideMenu
+import kio.http.CallContext
+import kio.http.respondHtml
+import kio.chat.util.*
+import kio.shared.*
+import kotlinx.html.*
+
+fun TagConsumer<*>.chatHead(title: String) {
+    kioHead(
+        title = title,
+        stylesheets = listOf(Config.APP_CSS),
+        scripts = listOf(Config.HTMX_MIN_JS, Config.HTMX_WS_JS),
+        deferScripts = listOf(Config.APP_JS, Config.VOICE_JS, Config.WEBRTC_JS),
+    )
+}
+
+context(authConfig: AuthConfig)
+suspend fun CallContext.chatMainPage(roomId: Long? = null) {
+    respondHtml {
+        chatHead("Kio Chat")
+        body(classes = "app chat-body") {
+            aside(classes = "sidebar") {
+                id = "sidebar"
+                attributes["hx-ext"] = "ws"
+                attributes["ws-connect"] = "/events"
+                roomAsideMenu(roomId, logoutUrl = "${authConfig.authBaseUrl.trimEnd('/')}/logout")
+            }
+            main(classes = "chat-layout") {
+                id = "room-content"
+                if (roomId == null) {
+                    div(classes = "chat-empty") { +"请选择左侧聊天室" }
+                } else {
+                    div {
+                        hxGet = "/rooms/$roomId/content"
+                        hxTrigger = "load"
+                        hxTarget = "#room-content"
+                        hxSwap = "innerHTML"
+                    }
+                }
+            }
+        }
+    }
+}

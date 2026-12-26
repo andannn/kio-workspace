@@ -1,0 +1,79 @@
+package kio.chat
+
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.HttpHeaders
+import kio.auth.sdk.requireAuthUser
+import kio.chat.components.roomJoinRequestList
+import kio.chat.database.CreateRoomJoinRequestError
+import kio.chat.domain.Repository
+import kio.shared.json
+import kio.shared.respondByContentType
+import kio.http.*
+import kotlinx.html.div
+
+context(repo: Repository)
+fun Route.roomJoinRequestsRoute() {
+    route("join-requests") {
+        post { call -> call.handleCreateJoinRequest() }
+        get { call -> call.handleGetJoinRequests() }
+        route("{requestId}") {
+            post("approve") { call -> call.handleReviewJoinRequest(approve = true) }
+            delete { call -> call.handleReviewJoinRequest(approve = false) }
+        }
+    }
+}
+
+context(repo: Repository)
+private suspend fun CallContext.handleCreateJoinRequest() {
+    val roomId = receiveFormParameters()["roomId"]?.toLongOrNull()?.takeIf { it > 0 }
+    if (roomId == null) {
+        respondJoinResult(HttpStatusCode.BadRequest, "请输入有效的房间 ID。")
+        return
+    }
+    val (_, error) = repo.createRoomJoinRequest(roomId, requireAuthUser().userId)
+    when (error) {
+        CreateRoomJoinRequestError.RoomNotExist -> respondJoinResult(HttpStatusCode.NotFound, "聊天室不存在。")
+        CreateRoomJoinRequestError.MemberAlreadyInRoom -> respondJoinResult(HttpStatusCode.BadRequest, "你已加入该聊天室。")
+        CreateRoomJoinRequestError.RequestAlreadyExist -> respondJoinResult(HttpStatusCode.Conflict, "申请已经发送，请等群主处理。")
+        null -> respondJoinResult(HttpStatusCode.OK, "申请已发送，等群主同意就能加入啦。")
+    }
+}
+
+context(repo: Repository)
+private suspend fun CallContext.handleGetJoinRequests() {
+    val requests = repo.getRoomJoinRequests(requireAuthUser().userId)
+    respondByContentType(
+        status = HttpStatusCode.OK,
+        buildJson = { json(requests) },
+        buildHtml = { roomJoinRequestList(requests) },
+    )
+}
+
+context(repo: Repository)
+private suspend fun CallContext.handleReviewJoinRequest(approve: Boolean) {
+    val requestId = requestParameters["requestId"]?.toLongOrNull()?.takeIf { it > 0 }
+    if (requestId == null) {
+        respondJoinResult(HttpStatusCode.BadRequest, "无效的申请 ID。")
+        return
+    }
+    val userId = requireAuthUser().userId
+    val handled = if (approve) repo.approveRoomJoinRequest(requestId, userId)
+        else repo.rejectRoomJoinRequest(requestId, userId)
+    if (!handled) {
+        respondJoinResult(HttpStatusCode.NotFound, "这条申请已处理，或你不是该房间的群主。")
+        return
+    }
+    respondByContentType(
+        status = HttpStatusCode.OK,
+        buildJson = { "{}" },
+        buildHtml = {},
+    )
+}
+
+private suspend fun CallContext.respondJoinResult(status: HttpStatusCode, message: String) {
+    respondByContentType(
+        status = status,
+        buildJson = { json(message) },
+        buildHtml = { div { +message } },
+    )
+}

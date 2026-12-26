@@ -1,7 +1,6 @@
 package kio.shared
 
 enum class DataSourceType {
-    MOCK,
     LOCAL_DB,
     PRODUCTION,
 }

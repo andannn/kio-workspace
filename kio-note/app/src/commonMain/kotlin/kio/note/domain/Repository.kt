@@ -15,7 +15,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kio.note.database.NewBlockRecord
 import kio.note.database.NoteBlockEntity
 import kio.note.database.NoteFolderEntity
-import kio.note.database.NoteUserEntity
 import kio.note.database.NoteWithBlockRow
 import kio.note.database.NoteWithFolderRow
 import kio.note.database.NotesEntity
@@ -27,9 +26,6 @@ import kio.note.database.createBlockAfter
 import kio.note.database.createBlocksAfter
 import kio.note.database.createNewNoteFolder
 import kio.note.database.createNoteForUser
-import kio.note.database.deleteSession
-import kio.note.database.createSession
-import kio.note.database.createUser
 import kio.note.database.deleteBlockById
 import kio.note.database.deleteNoteById
 import kio.note.database.deleteNoteFolder
@@ -42,8 +38,6 @@ import kio.note.database.getNoteBlocksFlow
 import kio.note.database.getNoteByIdAndBlocks
 import kio.note.database.getNoteFolderById
 import kio.note.database.getNoteFolderByNoteId
-import kio.note.database.getUserByUsername
-import kio.note.database.getUserIdBySessionId
 import kio.note.database.removeNoteTagAndReturnUpdated
 import kio.note.database.restoreNoteById
 import kio.note.database.saveCheckedToBlock
@@ -53,7 +47,6 @@ import kio.note.database.updateContentForTextBlock
 import kio.note.database.updateImageBlock
 import kio.note.database.updateNoteBlock
 import kio.note.util.ParsedMarkdownBlock
-import kio.note.util.hashPassword
 import kio.postgres.conn.PgConnectionPool
 import kio.postgres.conn.useConnection
 import kotlinx.coroutines.flow.Flow
@@ -102,14 +95,6 @@ enum class BlockType {
         }
     }
 }
-
-data class User(
-    val id: Long,
-    val username: String,
-    val passwordHash: String
-)
-
-data class Session(val userId: Long)
 
 data class NoteFolder(
     val id: Long,
@@ -265,14 +250,6 @@ fun parseTableRows(textContent: String?): List<List<String>> {
 fun Repository(pgPool: PgConnectionPool): Repository = RepositoryImpl(pgPool)
 
 interface Repository {
-    // login
-    suspend fun findUserByUsername(userName: String): User?
-    suspend fun verifyPassword(user: User, password: String): Boolean
-    suspend fun createSession(userId: Long): String
-    suspend fun deleteSession(sessionId: String)
-    suspend fun getSessionById(sessionId: String): Session?
-    suspend fun createUser(userName: String, password: String): User?
-
     // note
     suspend fun createNewNoteForUser(userId: Long): Note
     suspend fun getAllNoteFolder(userId: Long, excludedFolderIds: List<Long> = emptyList()): List<NoteFolder>
@@ -315,41 +292,6 @@ private class RepositoryImpl(
 
     override suspend fun removeNoteTag(userId: Long, noteId: Long, tag: String): List<String>? {
         return pgPool.useConnection { it.removeNoteTagAndReturnUpdated(userId, noteId, tag)?.values }
-    }
-
-    override suspend fun findUserByUsername(userName: String): User? {
-        return pgPool.useConnection { it.getUserByUsername(userName) }?.toUser()
-    }
-
-    override suspend fun verifyPassword(user: User, password: String): Boolean {
-        val actualHash = hashPassword(password)
-
-        return actualHash == user.passwordHash
-    }
-
-    override suspend fun createSession(userId: Long): String {
-        currentLogger().info("createSession for user $userId")
-        val session = generateSessionId()
-        pgPool.useConnection { it.createSession(userId, session) }
-        return session
-    }
-
-    private fun generateSessionId(): String {
-        return Uuid.random().toString()
-    }
-
-    override suspend fun deleteSession(sessionId: String) {
-        pgPool.useConnection { it.deleteSession(sessionId) }
-    }
-
-    override suspend fun getSessionById(sessionId: String): Session? {
-        val userId = pgPool.useConnection { it.getUserIdBySessionId(sessionId) } ?: return null
-        return Session(userId)
-    }
-
-    override suspend fun createUser(userName: String, password: String): User? {
-        val actualHash = hashPassword(password)
-        return pgPool.useConnection { it.createUser(userName, actualHash) }?.toUser()
     }
 
     override suspend fun createNewNoteForUser(userId: Long): Note {
@@ -542,7 +484,6 @@ private class RepositoryImpl(
     }
 }
 
-private fun NoteUserEntity.toUser(): User = User(id = id, username = username, passwordHash = passwordHash)
 private fun NotesEntity.toNote(): Note = Note(id = id, title = title)
 private fun NoteFolderEntity.toFolder(notes: List<Note> = emptyList()): NoteFolder = NoteFolder(id = id, name = name, notes = notes)
 private fun noteWithFolderRowToModels(

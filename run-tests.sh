@@ -24,4 +24,6 @@ POSTGRES_DB=test_database \
   :kio-auth:sdk:jvmTest \
   :kio-auth:app:jvmTest \
   :kio-auth:migration:jvmTest \
+  :kio-chat:web:app:jvmTest \
+  :kio-chat:web:db:schema:jvmTest \
   "$@"
