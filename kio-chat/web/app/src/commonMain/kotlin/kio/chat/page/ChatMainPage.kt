@@ -7,6 +7,7 @@ import kio.http.requestCookies
 import kio.http.CallContext
 import kio.http.respondHtml
 import kio.chat.util.*
+import kio.shared.*
 import kotlinx.html.*
 
 fun TagConsumer<*>.chatHead(title: String) {

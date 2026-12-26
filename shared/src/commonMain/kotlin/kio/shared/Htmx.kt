@@ -1,4 +1,4 @@
-package kio.chat.util
+package kio.shared
 
 import kotlinx.html.*
 
@@ -70,7 +70,6 @@ var Tag.hxSwap: String
 
 var Tag.hxPushUrl: String
     get() = attributes["hx-push-url"].orEmpty()
-
     set(value) {
         attributes["hx-push-url"] = value
     }

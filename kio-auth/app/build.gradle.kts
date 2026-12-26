@@ -22,21 +22,25 @@ kotlin {
         compilerOptions {
             freeCompilerArgs.set(listOf("-Xcontext-parameters"))
         }
+        jvmMain.dependencies {
+            implementation(libs.kio.poller.select)
+            implementation(libs.cryptography.provider.optimal)
+        }
+        linuxMain.dependencies {
+            implementation(libs.kio.poller.uring)
+            implementation(libs.cryptography.provider.openssl3.api)
+        }
         commonMain.dependencies {
             implementation(project(":shared"))
             implementation(project(":kio-auth:sdk"))
             implementation(libs.kio.http)
             implementation(libs.kio.compression)
             implementation(libs.hash.sha2)
+            implementation(libs.cryptography.core)
+            implementation(libs.kotlinx.serialization.cbor)
             implementation(libs.kio.tls)
             implementation(libs.kio.postgres.connection)
             implementation(libs.kio.io)
-        }
-        jvmMain.dependencies {
-            implementation(libs.kio.poller.select)
-        }
-        linuxMain.dependencies {
-            implementation(libs.kio.poller.uring)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

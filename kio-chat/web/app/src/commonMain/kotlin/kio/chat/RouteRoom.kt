@@ -3,7 +3,7 @@ package kio.chat
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kio.async.readString
-import kio.chat.util.respondByContentType
+import kio.shared.respondByContentType
 import kio.chat.domain.RoomMembersPage
 import kio.chat.domain.Repository
 import kio.chat.domain.VoiceCallMessage
@@ -25,8 +25,8 @@ import kio.http.delete
 import kio.http.receiveFormParameters
 import kotlinx.html.div
 import kio.chat.page.chatMainPage
-import kio.chat.util.decodeJson
-import kio.chat.util.json
+import kio.shared.decodeJson
+import kio.shared.json
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement

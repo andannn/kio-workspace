@@ -5,6 +5,7 @@ import kio.chat.domain.MessageExtra
 import kio.chat.domain.RoomRole
 import kio.chat.domain.UserChatEvent
 import kio.chat.util.*
+import kio.shared.*
 import kotlinx.html.*
 
 private fun ARTICLE.messageItem(message: Message, isMine: Boolean, roomId: Long) {

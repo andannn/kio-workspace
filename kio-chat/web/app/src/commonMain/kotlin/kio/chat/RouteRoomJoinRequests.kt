@@ -5,8 +5,8 @@ import io.ktor.http.HttpHeaders
 import kio.chat.components.roomJoinRequestList
 import kio.chat.database.CreateRoomJoinRequestError
 import kio.chat.domain.Repository
-import kio.chat.util.json
-import kio.chat.util.respondByContentType
+import kio.shared.json
+import kio.shared.respondByContentType
 import kio.http.*
 import kotlinx.html.div
 

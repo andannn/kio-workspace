@@ -10,8 +10,8 @@ import kio.chat.domain.RoomJoinRequestEvent
 import kio.chat.domain.RoomListEvent
 import kio.chat.domain.UserEvent
 import kio.chat.domain.WebSocketSessionReady
-import kio.chat.util.html
-import kio.chat.util.json
+import kio.shared.html
+import kio.shared.json
 import kio.http.WebsocketContext
 import kio.http.currentLogger
 import kio.http.info

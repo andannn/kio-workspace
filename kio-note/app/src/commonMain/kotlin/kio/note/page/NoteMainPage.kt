@@ -9,11 +9,11 @@ import kio.note.components.noteAsideMenu
 import kio.note.components.noteContent
 import kio.note.components.noteMainContentEmpty
 import kio.note.util.Config
-import kio.note.util.hxGet
-import kio.note.util.hxPushUrl
-import kio.note.util.hxSwap
-import kio.note.util.hxTarget
-import kio.note.util.hxTrigger
+import kio.shared.hxGet
+import kio.shared.hxPushUrl
+import kio.shared.hxSwap
+import kio.shared.hxTarget
+import kio.shared.hxTrigger
 import kotlinx.coroutines.delay
 import kotlinx.html.*
 import kotlinx.html.head

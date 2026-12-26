@@ -102,6 +102,15 @@ suspend fun CallContext.authRegisterPage(
                     }
 
                     label {
+                        htmlFor = "nickname"
+                        +"Nickname (optional)"
+                    }
+                    input(type = InputType.text, name = "nickname") {
+                        id = "nickname"
+                        autoComplete = "nickname"
+                    }
+
+                    label {
                         htmlFor = "password"
                         +"Password"
                     }

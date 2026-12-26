@@ -41,10 +41,16 @@ suspend fun CoroutineScope.authApp(
         env = env,
     ) {
         inject(CallId { Uuid.random().toString() }, DefaultExceptionHandler) {
+            val cookieSecure = DATA_SOURCE == DataSourceType.PRODUCTION
             authPublicRoutes(
                 pool = pool,
                 env = env,
-                cookieSecure = DATA_SOURCE == DataSourceType.PRODUCTION,
+                cookieSecure = cookieSecure,
+            )
+            passkeyAuthRoutes(
+                pool = pool,
+                env = env,
+                cookieSecure = cookieSecure,
             )
 
             staticResource(

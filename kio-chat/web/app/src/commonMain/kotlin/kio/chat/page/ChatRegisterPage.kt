@@ -2,9 +2,9 @@ package kio.chat.page
 
 import kio.http.CallContext
 import kio.http.respondHtml
-import kio.chat.util.hxPost
-import kio.chat.util.hxSwap
-import kio.chat.util.hxTarget
+import kio.shared.hxPost
+import kio.shared.hxSwap
+import kio.shared.hxTarget
 import kotlinx.html.*
 
 suspend fun CallContext.chatRegisterPage() {

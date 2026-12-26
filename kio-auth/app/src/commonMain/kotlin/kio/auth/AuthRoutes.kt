@@ -2,6 +2,7 @@ package kio.auth
 
 import io.ktor.http.ContentType
 import io.ktor.http.Cookie
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.formUrlEncode
@@ -18,7 +19,7 @@ import kio.postgres.conn.PgConnectionPool
 import kio.postgres.conn.useConnection
 import kotlin.uuid.Uuid
 
-private const val SESSION_TTL_SECONDS = 30L * 24 * 60 * 60
+internal const val SESSION_TTL_SECONDS = 30L * 24 * 60 * 60
 
 fun Route.authPublicRoutes(
     pool: PgConnectionPool,
@@ -69,6 +70,7 @@ fun Route.authInternalRoutes(pool: PgConnectionPool) {
         val body = Parameters.build {
             append("userId", user.userId.toString())
             append("username", user.username)
+            append("nickname", user.nickname)
         }.formUrlEncode()
 
         call.respondText(
@@ -86,31 +88,30 @@ private suspend fun CallContext.handleLogin(
 ) {
     val params = receiveFormParameters()
     val username = params["username"]?.trim().orEmpty()
+    val nickname = params["nickname"]?.trim()?.takeIf { it.isNotEmpty() } ?: username
     val password = params["password"].orEmpty()
     val redirect = params["redirect"]
 
     if (username.isEmpty() || password.isEmpty()) {
-        authLoginPage(redirect = redirect, error = "Username and password are required.", status = HttpStatusCode.BadRequest)
+        respondAuthError(HttpStatusCode.BadRequest, "Username and password are required.") {
+            authLoginPage(redirect = redirect, error = "Username and password are required.", status = HttpStatusCode.BadRequest)
+        }
         return
     }
 
     val user = pool.useConnection { it.findUserByUsername(username) }
     if (user == null || user.status != "ACTIVE" || hashPassword(password) != user.passwordHash) {
-        authLoginPage(redirect = redirect, error = "Invalid username or password.", status = HttpStatusCode.Unauthorized)
+        respondAuthError(HttpStatusCode.Unauthorized, "Invalid username or password.") {
+            authLoginPage(redirect = redirect, error = "Invalid username or password.", status = HttpStatusCode.Unauthorized)
+        }
         return
     }
 
     val sessionId = Uuid.random().toString()
     pool.useConnection { it.createSession(user.id, sessionId, SESSION_TTL_SECONDS) }
 
-    val target = redirect?.takeIf { it.isNotBlank() } ?: "/"
-    respond(
-        HttpStatusCode.Found,
-        configHeaders = {
-            appendCookie(sessionCookie(sessionId, env.cookieDomain, cookieSecure, maxAge = SESSION_TTL_SECONDS.toInt()))
-            append("Location", target)
-        },
-    )
+    val cookie = sessionCookie(sessionId, env.cookieDomain, cookieSecure, maxAge = SESSION_TTL_SECONDS.toInt())
+    respondAuthSuccess(cookie = cookie, redirect = redirect)
 }
 
 private suspend fun CallContext.handleRegister(
@@ -120,38 +121,39 @@ private suspend fun CallContext.handleRegister(
 ) {
     val params = receiveFormParameters()
     val username = params["username"]?.trim().orEmpty()
+    val nickname = params["nickname"]?.trim()?.takeIf { it.isNotEmpty() } ?: username
     val password = params["password"].orEmpty()
     val confirmPassword = params["confirmPassword"].orEmpty()
     val redirect = params["redirect"]
 
     if (username.isEmpty() || password.isEmpty() || confirmPassword.isEmpty()) {
-        authRegisterPage(redirect = redirect, error = "Please fill in all fields.", status = HttpStatusCode.BadRequest)
+        respondAuthError(HttpStatusCode.BadRequest, "Please fill in all fields.") {
+            authRegisterPage(redirect = redirect, error = "Please fill in all fields.", status = HttpStatusCode.BadRequest)
+        }
         return
     }
 
     if (password != confirmPassword) {
-        authRegisterPage(redirect = redirect, error = "Passwords do not match.", status = HttpStatusCode.BadRequest)
+        respondAuthError(HttpStatusCode.BadRequest, "Passwords do not match.") {
+            authRegisterPage(redirect = redirect, error = "Passwords do not match.", status = HttpStatusCode.BadRequest)
+        }
         return
     }
 
     val passwordHash = hashPassword(password)
-    val user = pool.useConnection { it.createUser(username, passwordHash) }
+    val user = pool.useConnection { it.createUser(username, passwordHash, nickname) }
     if (user == null) {
-        authRegisterPage(redirect = redirect, error = "This username is already taken.", status = HttpStatusCode.Conflict)
+        respondAuthError(HttpStatusCode.Conflict, "This username is already taken.") {
+            authRegisterPage(redirect = redirect, error = "This username is already taken.", status = HttpStatusCode.Conflict)
+        }
         return
     }
 
     val sessionId = Uuid.random().toString()
     pool.useConnection { it.createSession(user.id, sessionId, SESSION_TTL_SECONDS) }
 
-    val target = redirect?.takeIf { it.isNotBlank() } ?: "/"
-    respond(
-        HttpStatusCode.Found,
-        configHeaders = {
-            appendCookie(sessionCookie(sessionId, env.cookieDomain, cookieSecure, maxAge = SESSION_TTL_SECONDS.toInt()))
-            append("Location", target)
-        },
-    )
+    val cookie = sessionCookie(sessionId, env.cookieDomain, cookieSecure, maxAge = SESSION_TTL_SECONDS.toInt())
+    respondAuthSuccess(cookie = cookie, redirect = redirect)
 }
 
 private suspend fun CallContext.handleLogout(
@@ -164,16 +166,63 @@ private suspend fun CallContext.handleLogout(
         pool.useConnection { it.deleteSession(sessionId) }
     }
 
-    respond(
-        HttpStatusCode.Found,
-        configHeaders = {
-            appendCookie(sessionCookie("", env.cookieDomain, cookieSecure, maxAge = 0))
-            append("Location", "/login")
-        },
-    )
+    val clearedCookie = sessionCookie("", env.cookieDomain, cookieSecure, maxAge = 0)
+    if (isApiClient()) {
+        respond(
+            HttpStatusCode.OK,
+            configHeaders = { appendCookie(clearedCookie) },
+        )
+    } else {
+        respond(
+            HttpStatusCode.Found,
+            configHeaders = {
+                appendCookie(clearedCookie)
+                append("Location", "/login")
+            },
+        )
+    }
 }
 
-private fun sessionCookie(
+private fun CallContext.isApiClient(): Boolean {
+    val accept = requestHeaders[HttpHeaders.Accept].orEmpty()
+    return accept.contains("application/json", ignoreCase = true) &&
+        !accept.contains("text/html", ignoreCase = true)
+}
+
+private suspend fun CallContext.respondAuthError(
+    status: HttpStatusCode,
+    message: String,
+    renderHtml: suspend CallContext.() -> Unit,
+) {
+    if (isApiClient()) {
+        respond(status, message)
+    } else {
+        renderHtml()
+    }
+}
+
+private suspend fun CallContext.respondAuthSuccess(
+    cookie: Cookie,
+    redirect: String?,
+) {
+    if (isApiClient()) {
+        respond(
+            HttpStatusCode.OK,
+            configHeaders = { appendCookie(cookie) },
+        )
+    } else {
+        val target = redirect?.takeIf { it.isNotBlank() } ?: "/"
+        respond(
+            HttpStatusCode.Found,
+            configHeaders = {
+                appendCookie(cookie)
+                append("Location", target)
+            },
+        )
+    }
+}
+
+internal fun sessionCookie(
     sessionId: String,
     cookieDomain: String?,
     cookieSecure: Boolean,

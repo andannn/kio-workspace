@@ -3,16 +3,16 @@ package kio.note.components
 import kio.note.domain.Note
 import kio.note.domain.NoteBlock
 import kio.note.domain.NoteFolder
-import kio.note.util.hxDelete
-import kio.note.util.hxGet
-import kio.note.util.hxInclude
-import kio.note.util.hxPatch
-import kio.note.util.hxPost
-import kio.note.util.hxPushUrl
-import kio.note.util.hxSwap
-import kio.note.util.hxTarget
-import kio.note.util.hxTrigger
-import kio.note.util.hxVals
+import kio.shared.hxDelete
+import kio.shared.hxGet
+import kio.shared.hxInclude
+import kio.shared.hxPatch
+import kio.shared.hxPost
+import kio.shared.hxPushUrl
+import kio.shared.hxSwap
+import kio.shared.hxTarget
+import kio.shared.hxTrigger
+import kio.shared.hxVals
 import kotlinx.html.*
 
 fun TagConsumer<*>.noteMainContentEmpty() {

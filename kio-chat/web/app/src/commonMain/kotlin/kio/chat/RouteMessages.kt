@@ -12,8 +12,8 @@ import kio.chat.domain.MessageType
 import kio.chat.domain.Repository
 import kio.chat.util.Config
 import kio.chat.util.compressImageSourceToWebp
-import kio.chat.util.json
-import kio.chat.util.respondByContentType
+import kio.shared.json
+import kio.shared.respondByContentType
 import kio.chat.util.transcodeAudioSourceToM4a
 import kio.http.*
 import kio.shared.fileSink

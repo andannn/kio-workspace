@@ -1,11 +1,9 @@
-package kio.chat.util
+package kio.shared
 
 import io.ktor.http.ContentType
 import io.ktor.http.HeadersBuilder
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import kio.chat.components.voiceParticipantEvent
-import kio.chat.domain.UserEvent
 import kio.http.CallContext
 import kio.http.respondHtml
 import kio.http.respondText

@@ -11,6 +11,7 @@ import kotlin.time.Duration.Companion.seconds
 data class AuthUser(
     val userId: Long,
     val username: String,
+    val nickname: String = username,
 )
 
 data class AuthConfig(

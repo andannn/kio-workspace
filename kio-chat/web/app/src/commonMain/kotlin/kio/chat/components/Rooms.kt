@@ -6,6 +6,7 @@ import kio.chat.domain.RoomMember
 import kio.chat.domain.VoiceParticipantsEvent
 import kio.chat.domain.Room
 import kio.chat.util.*
+import kio.shared.*
 import kotlinx.html.*
 
 fun TagConsumer<*>.roomAsideMenu(selectedRoomId: Long? = null) {

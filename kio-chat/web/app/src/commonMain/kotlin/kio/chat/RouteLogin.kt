@@ -5,8 +5,8 @@ import kio.http.*
 import kio.chat.domain.Repository
 import kio.chat.page.chatLoginPage
 import kio.chat.page.chatRegisterPage
-import kio.chat.util.respondByContentType
-import kio.chat.util.respondError
+import kio.shared.respondByContentType
+import kio.shared.respondError
 import kotlinx.html.div
 
 context(_: Repository)

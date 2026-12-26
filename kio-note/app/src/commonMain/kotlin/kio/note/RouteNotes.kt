@@ -9,7 +9,7 @@ import kio.note.components.*
 import kio.note.domain.BlockType
 import kio.note.domain.Repository
 import kio.note.page.noteMainPage
-import kio.note.util.hxSwapOob
+import kio.shared.hxSwapOob
 import kio.note.util.writeMarkdownFolder
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
