@@ -10,7 +10,6 @@ import kio.postgres.conn.exec
 import kio.postgres.conn.param
 import kio.postgres.conn.query
 import kio.postgres.conn.transaction
-import kio.postgres.types.PgArray
 import kio.postgres.types.PgBool
 import kio.postgres.types.PostgresBoolSerializer
 import kio.postgres.types.PostgresInt4Serializer
@@ -225,7 +224,6 @@ data class NoteWithBlockRow(
     val updateAt: PgTimestampTz,
     val userId: PgInt8,
     val folderId: PgInt8?,
-    val tags: PgArray<PgText>,
     val blockId: PgInt8?,
     val type: PgText?,
     val sortOrder: PgInt8?,
@@ -238,7 +236,7 @@ data class NoteWithBlockRow(
 suspend fun PgConnection.getNoteByIdAndBlocks(userId: Long, noteId: PgInt8): List<NoteWithBlockRow> {
     val rows = query<NoteWithBlockRow>(
         """
-        select n.id, n.title, n.create_at, n.update_at, n.user_id, n.note_folder_id, n.tags,
+        select n.id, n.title, n.create_at, n.update_at, n.user_id, n.note_folder_id,
                b.id as block_id, b.type, b.sort_order, b.text_content, b.image_url, b.checked, b.indent
         from active_notes n
         left join note_blocks b on b.note_id = n.id
@@ -522,76 +520,6 @@ suspend fun PgConnection.getNoteFolderById(userId: Long, folderId: Long): List<N
     return transaction { t ->
         t.getNoteFolderById(userId, folderId)
     }
-}
-
-suspend fun PgConnection.removeNoteTagAndReturnUpdated(userId: Long, noteId: Long, tag: String): PgArray<PgText>? = transaction { t ->
-    if (!t.noteBelongsToUser(userId, noteId)) return@transaction null
-
-    val normalized = tag.trim()
-
-    @Serializable class Tags(val value: PgArray<PgText>)
-    val ret: Flow<Tags> = t.query<Tags>(
-        """
-        select tags from notes where id = $1 limit 1
-        """.trimIndent()
-    ) {
-        param(noteId, PostgresInt8Serializer)
-    }
-
-    val tags = ret.firstOrNull()?.value ?: return@transaction null
-    if (!tags.values.contains(normalized)) return@transaction null
-
-    val ret2: Flow<Tags> = t.query<Tags>(
-        """
-        update notes
-        set tags = array_remove(tags, $2)
-        where id = $1 and user_id = $3
-        returning tags
-        """.trimIndent()
-    ) {
-        param(noteId, PostgresInt8Serializer)
-        param(normalized, PostgresTextSerializer)
-        param(userId, PostgresInt8Serializer)
-    }
-
-    val retTags = ret2.firstOrNull()?.value ?: return@transaction null
-
-    t.touchNote(noteId)
-    retTags
-}
-
-suspend fun PgConnection.addNoteTagAndReturnUpdated(userId: Long, noteId: Long, tag: String): PgArray<PgText>? = transaction { t ->
-    if (!t.noteBelongsToUser(userId, noteId)) return@transaction null
-
-    val normalized = tag.trim()
-
-    @Serializable class Tags(val value: PgArray<PgText>)
-    val ret: Flow<Tags> = t.query<Tags>(
-        """
-        select tags from notes where id = $1 limit 1
-        """.trimIndent()
-    ) {
-        param(noteId, PostgresInt8Serializer)
-    }
-
-    val tags = ret.firstOrNull()?.value ?: return@transaction null
-    if (tags.values.contains(normalized)) return@transaction null
-
-    val ret2: Flow<Tags> = t.query<Tags>("""
-        update notes
-        set tags = array_append(tags, $2)
-        where id = $1 and user_id = $3
-        returning tags
-    """.trimIndent()) {
-        param(noteId, PostgresInt8Serializer)
-        param(normalized, PostgresTextSerializer)
-        param(userId, PostgresInt8Serializer)
-    }
-
-    val retTags = ret2.firstOrNull()?.value ?: return@transaction null
-
-    t.touchNote(noteId)
-    retTags
 }
 
 private suspend fun TransactionScope.getNoteFolderById(userId: Long, folderId: Long): List<NoteWithFolderRow> {

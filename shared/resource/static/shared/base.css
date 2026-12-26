@@ -307,7 +307,6 @@ body {
     color: var(--text-muted);
     font-size: var(--font-label-md);
     font-weight: 600;
-    text-transform: uppercase;
     letter-spacing: 0.05em;
 }
 

@@ -1,6 +1,5 @@
 package kio.note.database
 
-import kio.postgres.types.PgArray
 import kio.postgres.types.PgBool
 import kio.postgres.types.PgInt4
 import kio.postgres.types.PgInt8
@@ -61,8 +60,6 @@ data class NotesEntity(
     val userId: PgInt8,
     @SerialName("note_folder_id")
     val folderId: PgInt8?,
-    @SerialName("tags")
-    val tags: PgArray<PgText>,
     @SerialName("delete_at")
     val deleteAt: PgTimestampTz? = null,
 )

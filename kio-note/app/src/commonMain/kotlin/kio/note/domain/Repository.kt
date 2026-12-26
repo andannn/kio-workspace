@@ -10,7 +10,7 @@ import kio.note.common.UPLOAD_DIR
 import kio.note.common.imageUrlToLocalPath
 import kio.shared.fileSink
 import kio.shared.removeFile
-import kio.note.util.compressImageSourceToWebp
+import kio.shared.compressImageSourceToWebp
 import kotlinx.coroutines.currentCoroutineContext
 import kio.note.database.NewBlockRecord
 import kio.note.database.NoteBlockEntity
@@ -18,7 +18,6 @@ import kio.note.database.NoteFolderEntity
 import kio.note.database.NoteWithBlockRow
 import kio.note.database.NoteWithFolderRow
 import kio.note.database.NotesEntity
-import kio.note.database.addNoteTagAndReturnUpdated
 import kio.note.database.changeNoteFolder
 import kio.note.database.changeNoteFolderName
 import kio.note.database.changeNoteTitle
@@ -38,7 +37,6 @@ import kio.note.database.getNoteBlocksFlow
 import kio.note.database.getNoteByIdAndBlocks
 import kio.note.database.getNoteFolderById
 import kio.note.database.getNoteFolderByNoteId
-import kio.note.database.removeNoteTagAndReturnUpdated
 import kio.note.database.restoreNoteById
 import kio.note.database.saveCheckedToBlock
 import kio.note.database.saveImageToBlockAndChangeTypeToImage
@@ -106,7 +104,6 @@ data class Note(
     val id: Long,
     val title: String,
     val blocks: List<NoteBlock> = listOf(),
-    val tags: List<String> = emptyList(),
 )
 
 sealed interface NoteBlock {
@@ -277,23 +274,11 @@ interface Repository {
     suspend fun changeFolderName(userId: Long, folderId: Long, name: String): NoteFolder?
     suspend fun deleteNoteFolder(userId: Long, folderId: Long): NoteFolder?
     suspend fun changeNoteFolder(userId: Long, noteId: Long, folderId: Long?): Note?
-
-    // tag
-    suspend fun addNoteTag(userId: Long, noteId: Long, tag: String): List<String>?
-    suspend fun removeNoteTag(userId: Long, noteId: Long, tag: String): List<String>?
 }
 
 private class RepositoryImpl(
     private val pgPool: PgConnectionPool,
 ) : Repository {
-    override suspend fun addNoteTag(userId: Long, noteId: Long, tag: String): List<String>? {
-        return pgPool.useConnection { it.addNoteTagAndReturnUpdated(userId, noteId, tag)?.values }
-    }
-
-    override suspend fun removeNoteTag(userId: Long, noteId: Long, tag: String): List<String>? {
-        return pgPool.useConnection { it.removeNoteTagAndReturnUpdated(userId, noteId, tag)?.values }
-    }
-
     override suspend fun createNewNoteForUser(userId: Long): Note {
         return pgPool.useConnection { it.createNoteForUser("Untitled", userId) }.toNote()
     }
@@ -508,7 +493,6 @@ private fun noteWithBlockRowToModels(
         Note(
             id = noteId,
             title = items.first().title,
-            tags = items.first().tags.values,
             blocks = items.mapNotNull { item ->
                 NoteBlockEntity(
                     id = item.blockId ?: return@mapNotNull null,

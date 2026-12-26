@@ -1,15 +1,34 @@
-package kio.note.util
+package kio.shared
 
-import kio.async.*
+import kio.async.AsyncSink
+import kio.async.AsyncSource
+import kio.async.SuspendIo
+import kio.async.buffered
 import kio.async.io.asyncRawSink
 import kio.async.io.asyncRawSource
 import kio.async.io.exitStatus
 import kio.async.io.posixSpawn
-import kotlinx.cinterop.*
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.IntVar
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.allocArray
+import kotlinx.cinterop.get
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.toKString
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.io.IOException
-import platform.posix.*
+import platform.posix.STDIN_FILENO
+import platform.posix.STDOUT_FILENO
+import platform.posix.WEXITED
+import platform.posix.close
+import platform.posix.dup2
+import platform.posix.idtype_t
+import platform.posix.pipe
+import platform.posix.siginfo_t
+import platform.posix.strerror
+import platform.posix.waitid
 
 @OptIn(ExperimentalForeignApi::class)
 actual suspend fun SuspendIo.compressImageSourceToWebp(
@@ -20,9 +39,12 @@ actual suspend fun SuspendIo.compressImageSourceToWebp(
         val writeJob = launch {
             try {
                 doSendInput(sink)
-            } finally {
                 sink.flush()
-                sink.close()
+            } catch (_: IOException) {
+                // ffmpeg may close stdin early (e.g., with -frames:v 1 on multi-frame inputs or on error);
+                // rely on waitid exitStatus below to report ffmpeg failures.
+            } finally {
+                runCatching { sink.close() }
             }
         }
 
@@ -63,6 +85,7 @@ private suspend fun SuspendIo.prepareFfmpegCommand(): Result<FfmpegCommand> {
         "-nostdin",               // 避免交互式控制台挂起
         "-i", "pipe:0",           // 从标准输入读取待清洗图片流 (stdin)
         "-map_metadata", "-1",    // 清洗脱敏：彻底剥离 GPS、相机型号等全部 EXIF 隐私
+        "-frames:v", "1",         // 只取第一帧，防止多帧/Gainmap/缩略图 JPEG 触发 image2 报错
         "-vcodec", "libwebp",     // 转码为现代 WebP 格式
         "-compression_level", "4",// 压缩率与 CPU 开销的黄金平衡点 (0-6)
         "-q:v", "75",             // 视觉无损质量级别 (8MB -> ~200KB)
@@ -93,6 +116,7 @@ private suspend fun SuspendIo.prepareFfmpegCommand(): Result<FfmpegCommand> {
 
     return Result.success(FfmpegCommand(pid, sink, source))
 }
+
 @OptIn(ExperimentalForeignApi::class)
 private suspend fun SuspendIo.openPipe(): Pair<Int, Int> = memScoped {
     val fds = allocArray<IntVar>(2)

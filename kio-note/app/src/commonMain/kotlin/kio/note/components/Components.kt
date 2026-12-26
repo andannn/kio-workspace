@@ -36,7 +36,9 @@ fun TagConsumer<*>.noteAsideMenu(selectedNoteId: Long? = null, logoutUrl: String
             hxTarget = "#folder_items"
             hxSwap = "afterbegin"
             attributes["hx-disabled-elt"] = "this"
-            +"+"
+            unsafe {
+                raw("""<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M12 10v6"/><path d="M9 13h6"/></svg>""")
+            }
         }
         sidebarIconButton(ariaLabel = "New Note") {
             hxPost = "/notes"
@@ -48,7 +50,9 @@ fun TagConsumer<*>.noteAsideMenu(selectedNoteId: Long? = null, logoutUrl: String
                 document.querySelectorAll('.note-item.selected')
                     .forEach(it => it.classList.remove('selected'))
                 """.trimIndent()
-            +"✎"
+            unsafe {
+                raw("""<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg>""")
+            }
         }
     }
 
@@ -231,7 +235,6 @@ fun TagConsumer<*>.noteContent(note: Note, focusTitle: Boolean = false) {
                     attributes["onfocus"] = "this.select(); this.removeAttribute('onfocus')"
                 }
             }
-            noteTags(note.id, note.tags)
         }
 
         div(classes = "note-blocks") {
@@ -288,47 +291,6 @@ fun TagConsumer<*>.noteBlock(noteId: Long, block: NoteBlock, autoFocus: Boolean 
         }
 
         addBlockMenu(blockContainerId, noteId, block.blockId)
-    }
-}
-
-fun TagConsumer<*>.noteTags(noteId: Long, tags: List<String>) {
-    div(classes = "note-tags") {
-        id = "note-tags-${noteId}"
-        tags.forEach { tag ->
-            form(classes = "note-tag") {
-                hxDelete = "/notes/${noteId}/tags"
-                hxTarget = "#note-tags-${noteId}"
-                hxSwap = "outerHTML"
-                hiddenInput { name = "tag"; value = tag }
-                span(classes = "note-tag-name") { +"#$tag" }
-                button(type = ButtonType.submit, classes = "note-tag-remove") {
-                    +"×"
-                }
-            }
-        }
-        button(type = ButtonType.button, classes = "note-tag-add") {
-            hxGet = "/notes/${noteId}/tags/editor"
-            hxTarget = "this"
-            hxSwap = "outerHTML"
-            +"+"
-        }
-    }
-}
-
-fun TagConsumer<*>.noteTagEditor(noteId: Long) {
-    div {
-        textInput(classes = "note-tag-input") {
-            name = "tag"
-            placeholder = "Tag name"
-            maxLength = "40"
-            autoComplete = "off"
-            attributes["aria-label"] = "New tag"
-            this.autoFocus = true
-            hxPost = "/notes/$noteId/tags"
-            hxTrigger = "keydown[key=='Enter' && !isComposing], blur"
-            hxTarget = "#note-tags-$noteId"
-            hxSwap = "outerHTML"
-        }
     }
 }
 

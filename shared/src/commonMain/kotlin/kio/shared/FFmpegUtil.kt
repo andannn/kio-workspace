@@ -1,4 +1,4 @@
-package kio.note.util
+package kio.shared
 
 import kio.async.AsyncSink
 import kio.async.AsyncSource

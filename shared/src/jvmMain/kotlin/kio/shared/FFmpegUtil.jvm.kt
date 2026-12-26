@@ -1,4 +1,4 @@
-package kio.note.util
+package kio.shared
 
 import kio.async.AsyncSink
 import kio.async.AsyncSource
@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 // Mock implementation
 actual suspend fun SuspendIo.compressImageSourceToWebp(
     doSendInput: suspend (AsyncSink) -> Unit,
-    doTransferData: suspend (AsyncSource) -> Unit
+    doTransferData: suspend (AsyncSource) -> Unit,
 ): Result<Unit> = runCatching {
     coroutineScope {
         val pipeConn = openInMemoryPipe().buffered()
