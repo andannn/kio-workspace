@@ -5,6 +5,11 @@ import io.ktor.http.encodeURLParameter
 import kio.auth.sdk.AuthUser
 import kio.http.CallContext
 import kio.http.respondHtml
+import kio.shared.hxConfirm
+import kio.shared.hxDelete
+import kio.shared.hxPost
+import kio.shared.hxSwap
+import kio.shared.hxTarget
 import kio.shared.kioHead
 import kio.shared.primaryButton
 import kio.shared.secondaryButton
@@ -12,21 +17,24 @@ import kotlinx.html.*
 
 suspend fun CallContext.authLoginPage(
     redirect: String? = null,
-    error: String? = null,
-    status: HttpStatusCode = HttpStatusCode.OK,
 ) {
-    respondHtml(status = status) {
-        authHead("Sign in - Kio Auth")
+    respondHtml(status = HttpStatusCode.OK) {
+        authHead("登录 - Kio Auth")
         body(classes = "app-center-page") {
             main(classes = "app-card auth-card") {
-                h1 { +"Sign in" }
-                p(classes = "subtitle") { +"Sign in with your Kio account" }
+                h1 { +"登录" }
+                p(classes = "subtitle") { +"使用你的 Kio 账号登录" }
 
-                if (!error.isNullOrBlank()) {
-                    p(classes = "app-error") { +error }
+                p(classes = "app-error") {
+                    id = "auth-error"
                 }
 
                 form(action = "/login", method = FormMethod.post) {
+                    attributes["novalidate"] = ""
+                    hxPost = "/login"
+                    hxTarget = "#auth-error"
+                    hxSwap = "outerHTML"
+                    attributes["hx-disabled-elt"] = "find button"
                     if (!redirect.isNullOrBlank()) {
                         input(type = InputType.hidden, name = "redirect") {
                             value = redirect
@@ -35,11 +43,11 @@ suspend fun CallContext.authLoginPage(
 
                     label {
                         htmlFor = "username"
-                        +"Username"
+                        +"用户名 / 邮箱"
                     }
                     input(type = InputType.text, name = "username", classes = "app-input") {
                         id = "username"
-                        placeholder = "Enter your username"
+                        placeholder = "请输入用户名或已认证邮箱"
                         autoComplete = "username"
                         autoFocus = true
                         required = true
@@ -47,26 +55,38 @@ suspend fun CallContext.authLoginPage(
 
                     label {
                         htmlFor = "password"
-                        +"Password"
+                        +"密码"
                     }
                     input(type = InputType.password, name = "password", classes = "app-input") {
                         id = "password"
-                        placeholder = "Enter your password"
+                        placeholder = "请输入密码"
                         autoComplete = "current-password"
                         required = true
                     }
 
-                    primaryButton(label = "Sign in", type = ButtonType.submit, extraClasses = "auth-submit")
+                    primaryButton(label = "登录", type = ButtonType.submit, extraClasses = "auth-submit")
                 }
 
                 div(classes = "auth-divider") {
-                    span { +"or" }
+                    span { +"或" }
                 }
 
-                p(classes = "app-error") { id = "passkey-login-error" }
-                secondaryButton(label = "Sign in with Passkey", extraClasses = "passkey-button") {
-                    id = "passkey-login-btn"
-                    attributes["onclick"] = "window.loginWithPasskey()"
+                val emailLoginHref = if (redirect.isNullOrBlank()) {
+                    "/login/email"
+                } else {
+                    "/login/email?redirect=${redirect.encodeURLParameter()}"
+                }
+                a(href = emailLoginHref, classes = "btn-secondary passkey-button auth-link-button") {
+                    +"使用邮箱验证码登录"
+                }
+
+                val passkeyLoginHref = if (redirect.isNullOrBlank()) {
+                    "/login/passkey"
+                } else {
+                    "/login/passkey?redirect=${redirect.encodeURLParameter()}"
+                }
+                a(href = passkeyLoginHref, classes = "btn-secondary passkey-button auth-link-button") {
+                    +"使用 Passkey 登录"
                 }
 
                 val registerHref = if (redirect.isNullOrBlank()) {
@@ -75,82 +95,56 @@ suspend fun CallContext.authLoginPage(
                     "/register?redirect=${redirect.encodeURLParameter()}"
                 }
                 p(classes = "footer") {
-                    +"Don't have an account? "
-                    a(href = registerHref) { +"Create account" }
+                    +"还没有账号？"
+                    a(href = registerHref) { +"注册账号" }
                 }
             }
         }
     }
 }
 
-suspend fun CallContext.authRegisterPage(
+suspend fun CallContext.authEmailLoginPage(
     redirect: String? = null,
-    error: String? = null,
-    status: HttpStatusCode = HttpStatusCode.OK,
 ) {
-    respondHtml(status = status) {
-        authHead("Create account - Kio Auth")
+    respondHtml(status = HttpStatusCode.OK) {
+        authHead("邮箱验证码登录 - Kio Auth")
         body(classes = "app-center-page") {
             main(classes = "app-card auth-card") {
-                h1 { +"Create account" }
-                p(classes = "subtitle") { +"Create a Kio account" }
+                h1 { +"邮箱验证码登录" }
+                p(classes = "subtitle") { +"使用已绑定邮箱接收验证码登录" }
 
-                if (!error.isNullOrBlank()) {
-                    p(classes = "app-error") { +error }
+                p(classes = "app-error") {
+                    id = "auth-error"
                 }
 
-                form(action = "/register", method = FormMethod.post) {
-                    if (!redirect.isNullOrBlank()) {
-                        input(type = InputType.hidden, name = "redirect") {
-                            value = redirect
+                div {
+                    id = "login-email-form"
+                    form(action = "/login/email/send", method = FormMethod.post) {
+                        attributes["novalidate"] = ""
+                        hxPost = "/login/email/send"
+                        hxTarget = "#auth-error"
+                        hxSwap = "outerHTML"
+                        attributes["hx-disabled-elt"] = "find button"
+                        if (!redirect.isNullOrBlank()) {
+                            input(type = InputType.hidden, name = "redirect") {
+                                value = redirect
+                            }
                         }
-                    }
 
-                    label {
-                        htmlFor = "username"
-                        +"Username"
-                    }
-                    input(type = InputType.text, name = "username", classes = "app-input") {
-                        id = "username"
-                        placeholder = "Choose a username"
-                        autoComplete = "username"
-                        autoFocus = true
-                        required = true
-                    }
+                        label {
+                            htmlFor = "login-email"
+                            +"邮箱地址"
+                        }
+                        input(type = InputType.email, name = "email", classes = "app-input") {
+                            id = "login-email"
+                            placeholder = "name@example.com"
+                            autoComplete = "email"
+                            autoFocus = true
+                            required = true
+                        }
 
-                    label {
-                        htmlFor = "nickname"
-                        +"Nickname (optional)"
+                        primaryButton(label = "发送验证码", type = ButtonType.submit, extraClasses = "auth-submit")
                     }
-                    input(type = InputType.text, name = "nickname", classes = "app-input") {
-                        id = "nickname"
-                        placeholder = "Display name"
-                        autoComplete = "nickname"
-                    }
-
-                    label {
-                        htmlFor = "password"
-                        +"Password"
-                    }
-                    input(type = InputType.password, name = "password", classes = "app-input") {
-                        id = "password"
-                        placeholder = "Create a password"
-                        autoComplete = "new-password"
-                        required = true
-                    }
-
-                    label {
-                        htmlFor = "confirmPassword"
-                        +"Confirm password"
-                    }
-                    input(type = InputType.password, name = "confirmPassword", classes = "app-input") {
-                        id = "confirmPassword"
-                        placeholder = "Re-enter your password"
-                        autoComplete = "new-password"
-                        required = true
-                    }
-
-                    primaryButton(label = "Create account", type = ButtonType.submit, extraClasses = "auth-submit")
                 }
 
                 val loginHref = if (redirect.isNullOrBlank()) {
@@ -159,8 +153,170 @@ suspend fun CallContext.authRegisterPage(
                     "/login?redirect=${redirect.encodeURLParameter()}"
                 }
                 p(classes = "footer") {
-                    +"Already have an account? "
-                    a(href = loginHref) { +"Sign in" }
+                    a(href = loginHref) { +"← 返回密码登录" }
+                }
+            }
+        }
+    }
+}
+
+suspend fun CallContext.authPasskeyLoginPage(
+    redirect: String? = null,
+) {
+    respondHtml(status = HttpStatusCode.OK) {
+        authHead("Passkey 登录 - Kio Auth")
+        body(classes = "app-center-page") {
+            main(classes = "app-card auth-card") {
+                h1 { +"Passkey 登录" }
+                p(classes = "subtitle") { +"使用设备生物识别或安全密钥登录" }
+
+                if (!redirect.isNullOrBlank()) {
+                    input(type = InputType.hidden, name = "redirect") {
+                        value = redirect
+                    }
+                }
+
+                p(classes = "app-error") { id = "passkey-login-error" }
+                primaryButton(label = "使用 Passkey 登录", extraClasses = "auth-submit") {
+                    id = "passkey-login-btn"
+                    attributes["onclick"] = "window.loginWithPasskey()"
+                }
+
+                val loginHref = if (redirect.isNullOrBlank()) {
+                    "/login"
+                } else {
+                    "/login?redirect=${redirect.encodeURLParameter()}"
+                }
+                p(classes = "footer") {
+                    a(href = loginHref) { +"← 返回密码登录" }
+                }
+            }
+        }
+    }
+}
+
+fun TagConsumer<*>.emailLoginVerifyForm(
+    email: String,
+    hint: String,
+    redirect: String? = null,
+) {
+    div {
+        id = "login-email-form"
+        attributes["hx-swap-oob"] = "true"
+        form(action = "/login/email/verify", method = FormMethod.post) {
+            attributes["novalidate"] = ""
+            hxPost = "/login/email/verify"
+            hxTarget = "#auth-error"
+            hxSwap = "outerHTML"
+            attributes["hx-disabled-elt"] = "find button"
+            input(type = InputType.hidden, name = "email") {
+                value = email
+            }
+            if (!redirect.isNullOrBlank()) {
+                input(type = InputType.hidden, name = "redirect") {
+                    value = redirect
+                }
+            }
+            p(classes = "settings-success") {
+                +hint
+            }
+            label {
+                htmlFor = "login-email-code"
+                +"验证码"
+            }
+            input(type = InputType.text, name = "code", classes = "app-input") {
+                id = "login-email-code"
+                placeholder = "请输入 6 位验证码"
+                maxLength = "6"
+                autoComplete = "one-time-code"
+                autoFocus = true
+                required = true
+            }
+            primaryButton(label = "登录", type = ButtonType.submit, extraClasses = "auth-submit")
+        }
+    }
+}
+
+suspend fun CallContext.authRegisterPage(
+    redirect: String? = null,
+) {
+    respondHtml(status = HttpStatusCode.OK) {
+        authHead("注册账号 - Kio Auth")
+        body(classes = "app-center-page") {
+            main(classes = "app-card auth-card") {
+                h1 { +"注册账号" }
+                p(classes = "subtitle") { +"创建一个 Kio 账号" }
+
+                p(classes = "app-error") {
+                    id = "auth-error"
+                }
+
+                form(action = "/register", method = FormMethod.post) {
+                    hxPost = "/register"
+                    hxTarget = "#auth-error"
+                    hxSwap = "outerHTML"
+                    attributes["hx-disabled-elt"] = "find button"
+                    if (!redirect.isNullOrBlank()) {
+                        input(type = InputType.hidden, name = "redirect") {
+                            value = redirect
+                        }
+                    }
+
+                    label {
+                        htmlFor = "username"
+                        +"用户名"
+                    }
+                    input(type = InputType.text, name = "username", classes = "app-input") {
+                        id = "username"
+                        placeholder = "请输入用户名"
+                        autoComplete = "username"
+                        autoFocus = true
+                        required = true
+                    }
+
+                    label {
+                        htmlFor = "nickname"
+                        +"昵称（可选）"
+                    }
+                    input(type = InputType.text, name = "nickname", classes = "app-input") {
+                        id = "nickname"
+                        placeholder = "显示名称"
+                        autoComplete = "nickname"
+                    }
+
+                    label {
+                        htmlFor = "password"
+                        +"密码"
+                    }
+                    input(type = InputType.password, name = "password", classes = "app-input") {
+                        id = "password"
+                        placeholder = "请设置密码"
+                        autoComplete = "new-password"
+                        required = true
+                    }
+
+                    label {
+                        htmlFor = "confirmPassword"
+                        +"确认密码"
+                    }
+                    input(type = InputType.password, name = "confirmPassword", classes = "app-input") {
+                        id = "confirmPassword"
+                        placeholder = "请再次输入密码"
+                        autoComplete = "new-password"
+                        required = true
+                    }
+
+                    primaryButton(label = "注册", type = ButtonType.submit, extraClasses = "auth-submit")
+                }
+
+                val loginHref = if (redirect.isNullOrBlank()) {
+                    "/login"
+                } else {
+                    "/login?redirect=${redirect.encodeURLParameter()}"
+                }
+                p(classes = "footer") {
+                    +"已有账号？"
+                    a(href = loginHref) { +"登录" }
                 }
             }
         }
@@ -170,6 +326,8 @@ suspend fun CallContext.authRegisterPage(
 suspend fun CallContext.authAccountPage(
     user: AuthUser,
     passkeys: List<PasskeyCredentialEntity>,
+    email: String? = null,
+    emailVerified: Boolean = false,
 ) {
     respondHtml(status = HttpStatusCode.OK) {
         authHead("账号管理 - Kio Auth")
@@ -195,57 +353,51 @@ suspend fun CallContext.authAccountPage(
                             }
                             span(classes = "settings-row-value") { +"@${user.username}" }
                         }
+                        a(href = "/account/email", classes = "settings-row settings-row-link") {
+                            div(classes = "settings-row-content") {
+                                span(classes = "settings-row-title") { +"邮箱" }
+                            }
+                            div(classes = "settings-row-trailing") {
+                                span(classes = "settings-row-value") {
+                                    if (email.isNullOrBlank()) {
+                                        +"未绑定"
+                                    } else if (emailVerified) {
+                                        +email
+                                    } else {
+                                        +"$email（未认证）"
+                                    }
+                                }
+                                span(classes = "settings-chevron") {
+                                    attributes["aria-hidden"] = "true"
+                                    +"›"
+                                }
+                            }
+                        }
                     }
                 }
 
                 section(classes = "settings-group") {
-                    div(classes = "settings-group-header") {
-                        h2(classes = "settings-group-title") { +"Passkey" }
-                    }
+                    h2(classes = "settings-group-title") { +"安全设置" }
                     div(classes = "settings-list") {
-                        div(classes = "settings-row settings-row-add") {
-                            input(type = InputType.text, classes = "app-input settings-inline-input") {
-                                id = "passkey-label"
-                                placeholder = "Passkey 名称（可选）"
-                                maxLength = "64"
+                        a(href = "/account/passkey", classes = "settings-row settings-row-link") {
+                            div(classes = "settings-row-content") {
+                                span(classes = "settings-row-title") { +"Passkey" }
                             }
-                            secondaryButton(label = "添加 Passkey", extraClasses = "settings-action-btn") {
-                                id = "passkey-add-btn"
-                                attributes["onclick"] = "window.registerPasskey()"
-                            }
-                        }
-                        if (passkeys.isEmpty()) {
-                            div(classes = "settings-row") {
-                                span(classes = "settings-row-desc") { +"暂无已注册的 Passkey" }
-                            }
-                        } else {
-                            for (pk in passkeys) {
-                                val metaParts = buildList {
-                                    add("创建于 ${pk.createdAt.toString().take(10)}")
-                                    pk.lastUsedAt?.let { add("最近使用 ${it.toString().take(10)}") }
+                            div(classes = "settings-row-trailing") {
+                                span(classes = "settings-row-value") {
+                                    if (passkeys.isEmpty()) {
+                                        +"未设置"
+                                    } else {
+                                        +"已设置 ${passkeys.size} 个"
+                                    }
                                 }
-                                div(classes = "settings-row") {
-                                    div(classes = "settings-row-content") {
-                                        span(classes = "settings-row-title") {
-                                            +(pk.label.ifBlank { "Passkey" })
-                                        }
-                                        span(classes = "settings-row-desc") {
-                                            +metaParts.joinToString(" · ")
-                                        }
-                                    }
-                                    form(
-                                        action = "/account/passkeys/${pk.credentialId.encodeURLParameter()}/delete",
-                                        method = FormMethod.post,
-                                    ) {
-                                        button(type = ButtonType.submit, classes = "settings-danger-btn") {
-                                            +"删除"
-                                        }
-                                    }
+                                span(classes = "settings-chevron") {
+                                    attributes["aria-hidden"] = "true"
+                                    +"›"
                                 }
                             }
                         }
                     }
-                    p(classes = "app-error") { id = "passkey-manage-error" }
                 }
 
                 section(classes = "settings-group") {
@@ -262,9 +414,175 @@ suspend fun CallContext.authAccountPage(
     }
 }
 
+suspend fun CallContext.authEmailPage(
+    email: String? = null,
+    emailVerified: Boolean = false,
+) {
+    respondHtml(status = HttpStatusCode.OK) {
+        authHead("邮箱认证 - Kio Auth")
+        body(classes = "settings-page") {
+            main(classes = "settings-container") {
+                header(classes = "settings-header") {
+                    a(href = "/account", classes = "settings-back-link") { +"← 返回账号管理" }
+                    h1 { +"邮箱认证" }
+                    p(classes = "settings-subtitle") {
+                        if (email.isNullOrBlank()) {
+                            +"绑定并验证你的邮箱，用于账号安全与找回密码"
+                        } else if (emailVerified) {
+                            +"当前绑定邮箱：$email（已认证）"
+                        } else {
+                            +"当前绑定邮箱：$email（未认证）"
+                        }
+                    }
+                }
+
+                section(classes = "settings-group") {
+                    div(classes = "settings-list") {
+                        id = "email-code-form"
+                        form(action = "/account/email/send", method = FormMethod.post, classes = "settings-form-block") {
+                            attributes["novalidate"] = ""
+                            hxPost = "/account/email/send"
+                            hxTarget = "#email-verify-area"
+                            hxSwap = "outerHTML"
+                            attributes["hx-disabled-elt"] = "find button"
+                            label {
+                                htmlFor = "email"
+                                +"邮箱地址"
+                            }
+                            div(classes = "settings-input-row") {
+                                input(type = InputType.email, name = "email", classes = "app-input settings-inline-input") {
+                                    id = "email"
+                                    value = email.orEmpty()
+                                    placeholder = "name@example.com"
+                                    autoFocus = true
+                                    required = true
+                                }
+                                secondaryButton(label = "发送验证码", type = ButtonType.submit, extraClasses = "settings-action-btn")
+                            }
+                        }
+                    }
+                    p(classes = "app-error") {
+                        id = "email-verify-area"
+                    }
+                }
+            }
+        }
+    }
+}
+
+fun TagConsumer<*>.emailCodeVerifyForm(
+    email: String,
+    hint: String,
+) {
+    div(classes = "settings-list") {
+        id = "email-code-form"
+        attributes["hx-swap-oob"] = "true"
+        form(action = "/account/email/verify", method = FormMethod.post, classes = "settings-form-block") {
+            attributes["novalidate"] = ""
+            hxPost = "/account/email/verify"
+            hxTarget = "#email-verify-area"
+            hxSwap = "outerHTML"
+            attributes["hx-disabled-elt"] = "find button"
+            input(type = InputType.hidden, name = "email") {
+                value = email
+            }
+            label {
+                htmlFor = "email-code"
+                +"验证码"
+            }
+            p(classes = "settings-success") {
+                +hint
+            }
+            div(classes = "settings-input-row") {
+                input(type = InputType.text, name = "code", classes = "app-input settings-inline-input") {
+                    id = "email-code"
+                    placeholder = "请输入 6 位验证码"
+                    maxLength = "6"
+                    autoComplete = "one-time-code"
+                    required = true
+                }
+                secondaryButton(label = "验证并绑定", type = ButtonType.submit, extraClasses = "settings-action-btn")
+            }
+        }
+    }
+}
+
+suspend fun CallContext.authPasskeyPage(
+    passkeys: List<PasskeyCredentialEntity>,
+) {
+    respondHtml(status = HttpStatusCode.OK) {
+        authHead("Passkey 管理 - Kio Auth")
+        body(classes = "settings-page") {
+            main(classes = "settings-container") {
+                header(classes = "settings-header") {
+                    a(href = "/account", classes = "settings-back-link") { +"← 返回账号管理" }
+                    h1 { +"Passkey" }
+                    p(classes = "settings-subtitle") {
+                        +"使用设备生物识别或安全密钥快速登录，无需输入密码"
+                    }
+                }
+
+                section(classes = "settings-group") {
+                    div(classes = "settings-list") {
+                        div(classes = "settings-row settings-row-add") {
+                            input(type = InputType.text, classes = "app-input settings-inline-input") {
+                                id = "passkey-label"
+                                placeholder = "Passkey 名称（可选）"
+                                maxLength = "64"
+                            }
+                            secondaryButton(label = "添加 Passkey", extraClasses = "settings-action-btn") {
+                                id = "passkey-add-btn"
+                                attributes["onclick"] = "window.registerPasskey()"
+                            }
+                        }
+                        div {
+                            id = "passkey-list-items"
+                            passkeyListItems(passkeys)
+                        }
+                    }
+                    p(classes = "app-error") { id = "passkey-manage-error" }
+                }
+            }
+        }
+    }
+}
+
+fun TagConsumer<*>.passkeyListItems(passkeys: List<PasskeyCredentialEntity>) {
+    if (passkeys.isEmpty()) {
+        div(classes = "settings-row") {
+            span(classes = "settings-row-desc") { +"暂无已注册的 Passkey" }
+        }
+        return
+    }
+    for (pk in passkeys) {
+        val metaParts = buildList {
+            add("创建于 ${pk.createdAt.toString().take(10)}")
+            pk.lastUsedAt?.let { add("最近使用 ${it.toString().take(10)}") }
+        }
+        div(classes = "settings-row") {
+            div(classes = "settings-row-content") {
+                span(classes = "settings-row-title") {
+                    +(pk.label.ifBlank { "Passkey" })
+                }
+                span(classes = "settings-row-desc") {
+                    +metaParts.joinToString(" · ")
+                }
+            }
+            button(type = ButtonType.button, classes = "settings-danger-btn") {
+                hxDelete = "/account/passkey/${pk.credentialId.encodeURLParameter()}"
+                hxTarget = "#passkey-list-items"
+                hxSwap = "innerHTML"
+                hxConfirm = "确定要删除这个 Passkey 吗？"
+                +"删除"
+            }
+        }
+    }
+}
+
 private fun TagConsumer<*>.authHead(titleText: String) {
     kioHead(
         title = titleText,
+        scripts = listOf("/static/dependencies/htmx-core/htmx.min.js"),
         deferScripts = listOf("/static/app/app.js"),
     )
 }

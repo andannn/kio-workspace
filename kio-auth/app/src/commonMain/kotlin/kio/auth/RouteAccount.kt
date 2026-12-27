@@ -1,0 +1,342 @@
+package kio.auth
+
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import kio.auth.internal.encodeBase64Url
+import kio.auth.internal.isValidEmail
+import kio.auth.internal.requirePageUser
+import kio.auth.internal.verifyRegistrationResponse
+import kio.auth.sdk.AuthUser
+import kio.http.CallContext
+import kio.http.Route
+import kio.http.delete
+import kio.http.get
+import kio.http.post
+import kio.http.receiveFormParameters
+import kio.http.requestCookies
+import kio.http.respond
+import kio.http.respondText
+import kio.http.route
+import kio.shared.html
+import kotlinx.html.TagConsumer
+import kotlinx.html.id
+import kotlinx.html.p
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlin.random.Random
+
+@Serializable
+private data class PasskeyItem(
+    val credentialId: String,
+    val label: String,
+    val createdAt: String,
+    val lastUsedAt: String?,
+)
+
+@Serializable
+private data class RegistrationOptionsJson(
+    val challenge: String,
+    val rp: RpEntity,
+    val user: UserEntity,
+    val pubKeyCredParams: List<PubKeyCredParam>,
+    val timeout: Long = 60000,
+    val attestation: String = "none",
+    val authenticatorSelection: AuthenticatorSelection = AuthenticatorSelection(),
+    val excludeCredentials: List<ExcludeCredential> = emptyList(),
+) {
+    @Serializable
+    data class AuthenticatorSelection(
+        val residentKey: String = "required",
+        val requireResidentKey: Boolean = true,
+        val userVerification: String = "preferred",
+    )
+
+    @Serializable
+    data class ExcludeCredential(
+        val type: String,
+        val id: String,
+    )
+
+    @Serializable
+    data class PubKeyCredParam(val type: String, val alg: Int)
+
+    @Serializable
+    data class RpEntity(val id: String, val name: String)
+
+    @Serializable
+    data class UserEntity(val id: String, val name: String, val displayName: String)
+}
+
+context(repo: AuthRepository)
+fun Route.accountRoutes(emailSender: EmailVerificationSender) {
+    route("/account") {
+        get { call -> call.handleAccountPage() }
+        route("passkey") {
+            get { call -> call.handlePasskeyPage() }
+            route("register") {
+                post("options") { call -> call.handlePasskeyRegisterOptions() }
+                post("verify") { call -> call.handlePasskeyRegisterVerify() }
+            }
+            get("list") { call -> call.handlePasskeyList() }
+            delete("{credentialId}") { call -> call.handlePasskeyDelete() }
+        }
+        route("email") {
+            get { call -> call.handleEmailPage() }
+            post("send") { call -> call.handleSendEmailCode(emailSender) }
+            post("verify") { call -> call.handleVerifyEmailCode() }
+        }
+    }
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handleAccountPage() {
+    val user = requirePageUser("/account") ?: return
+    val userRow = repo.findUserById(user.userId)
+    val passkeys = repo.getPasskeyCredentialsByUserId(user.userId)
+    authAccountPage(
+        user = user,
+        passkeys = passkeys,
+        email = userRow?.email,
+        emailVerified = userRow?.emailVerified ?: false,
+    )
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handlePasskeyPage() {
+    val user = requirePageUser("/account/passkey") ?: return
+    val passkeys = repo.getPasskeyCredentialsByUserId(user.userId)
+    authPasskeyPage(passkeys)
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handlePasskeyRegisterOptions() {
+    val authUser = requireSessionUser() ?: return
+    val user = repo.findUserById(authUser.userId)
+    if (user == null) {
+        respond(HttpStatusCode.Unauthorized)
+        return
+    }
+
+    val challenge = encodeBase64Url(Random.nextBytes(CHALLENGE_BYTES))
+    val existingCredentials = repo.startPasskeyRegistration(user.id, challenge).map { cred ->
+        RegistrationOptionsJson.ExcludeCredential(type = "public-key", id = cred.credentialId)
+    }
+
+    val options = RegistrationOptionsJson(
+        challenge = challenge,
+        rp = RegistrationOptionsJson.RpEntity(id = WEBAUTHN_RP_ID, name = "Kio Auth"),
+        user = RegistrationOptionsJson.UserEntity(
+            id = encodeBase64Url(user.id.toString().encodeToByteArray()),
+            name = user.username,
+            displayName = user.nickname,
+        ),
+        pubKeyCredParams = listOf(RegistrationOptionsJson.PubKeyCredParam(type = "public-key", alg = -7)),
+        excludeCredentials = existingCredentials,
+    )
+    respondText(
+        passkeyOptionsJson.encodeToString(options),
+        contentType = ContentType.Application.Json,
+        configHeaders = { append(HttpHeaders.CacheControl, "no-store") },
+    )
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handlePasskeyRegisterVerify() {
+    val authUser = requireSessionUser() ?: return
+    val params = receiveFormParameters()
+    val challenge = params["challenge"]
+    val responseJson = params["responseJson"]
+    val label = params["label"]?.trim().orEmpty().take(64)
+    if (challenge.isNullOrBlank() || responseJson.isNullOrBlank()) {
+        respondText("请求参数无效。", status = HttpStatusCode.BadRequest)
+        return
+    }
+
+    if (!repo.consumePasskeyChallenge(challenge, expectedUserId = authUser.userId)) {
+        respondText("验证请求无效或已过期，请重试。", status = HttpStatusCode.BadRequest)
+        return
+    }
+
+    val verified = runCatching {
+        verifyRegistrationResponse(
+            registrationResponseJson = responseJson,
+            expectedChallenge = challenge,
+            expectedRpId = WEBAUTHN_RP_ID,
+            allowedOrigins = allowedOrigins(),
+        )
+    }.getOrElse { e ->
+        respondText("Passkey 注册验证失败：${e.message}", status = HttpStatusCode.BadRequest)
+        return
+    }
+
+    repo.upsertPasskeyCredential(
+        credentialId = verified.credentialId,
+        userId = authUser.userId,
+        publicKeyX = verified.publicKeyXHex,
+        publicKeyY = verified.publicKeyYHex,
+        signCount = verified.signCount,
+        label = label,
+    )
+    respond(HttpStatusCode.OK)
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handlePasskeyList() {
+    val authUser = requireSessionUser() ?: return
+    val items = repo.getPasskeyCredentialsByUserId(authUser.userId).map {
+        PasskeyItem(
+            credentialId = it.credentialId,
+            label = it.label,
+            createdAt = it.createdAt.toString(),
+            lastUsedAt = it.lastUsedAt?.toString(),
+        )
+    }
+    respondText(
+        Json.encodeToString(items),
+        contentType = ContentType.Application.Json,
+        configHeaders = { append(HttpHeaders.CacheControl, "no-store") },
+    )
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handlePasskeyDelete() {
+    val authUser = requireSessionUser() ?: return
+    val credentialId = requestParameters["credentialId"]
+    if (credentialId.isNullOrBlank()) {
+        respond(HttpStatusCode.BadRequest)
+        return
+    }
+    val deleted = repo.deletePasskeyCredential(credentialId, authUser.userId)
+    if (!deleted) {
+        respond(HttpStatusCode.NotFound)
+        return
+    }
+    val passkeys = repo.getPasskeyCredentialsByUserId(authUser.userId)
+    respondText(
+        text = html { passkeyListItems(passkeys) },
+        contentType = ContentType.Text.Html,
+        status = HttpStatusCode.OK,
+    )
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.requireSessionUser(): AuthUser? {
+    val sessionId = requestCookies()["session"]
+    if (sessionId.isNullOrBlank()) {
+        respond(HttpStatusCode.Unauthorized)
+        return null
+    }
+    val user = repo.findActiveUserBySessionId(sessionId)
+    if (user == null) {
+        respond(HttpStatusCode.Unauthorized)
+        return null
+    }
+    return user
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handleEmailPage() {
+    val user = requirePageUser("/account/email") ?: return
+    val userRow = repo.findUserById(user.userId)
+    authEmailPage(
+        email = userRow?.email,
+        emailVerified = userRow?.emailVerified ?: false,
+    )
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handleSendEmailCode(emailSender: EmailVerificationSender) {
+    val user = requirePageUser("/account/email") ?: return
+
+    val params = receiveFormParameters()
+    val email = params["email"]?.trim().orEmpty()
+    if (!isValidEmail(email)) {
+        respondEmailVerifyError("请输入有效的邮箱地址。")
+        return
+    }
+
+    val userRow = repo.findUserById(user.userId)
+    if (userRow != null && userRow.emailVerified && userRow.email.equals(email, ignoreCase = true)) {
+        respondEmailVerifyError("该邮箱已完成认证，无需重复绑定。")
+        return
+    }
+
+    if (repo.isEmailBoundByOtherUser(email, excludeUserId = user.userId)) {
+        respondEmailVerifyError("该邮箱已被其他账号绑定。")
+        return
+    }
+
+    if (repo.hasRecentEmailVerification(user.userId)) {
+        respondEmailVerifyError("发送过于频繁，请 60 秒后再试。")
+        return
+    }
+
+    when (val result = emailSender.sendVerificationCode(user.userId, email)) {
+        SendVerificationCodeResult.Success -> respondEmailCodeSent(
+            success = "验证码已发送至 $email，请查收邮箱。",
+            email = email,
+        )
+
+        is SendVerificationCodeResult.Error -> respondEmailVerifyError("发送失败：${result.message}")
+    }
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handleVerifyEmailCode() {
+    val user = requirePageUser("/account/email") ?: return
+
+    val params = receiveFormParameters()
+    val email = params["email"]?.trim().orEmpty()
+    val code = params["code"]?.trim().orEmpty()
+    if (!isValidEmail(email)) {
+        respondEmailVerifyError("请输入有效的邮箱地址。")
+        return
+    }
+    if (code.length != 6 || !code.all { it.isDigit() }) {
+        respondEmailVerifyError("请输入 6 位数字验证码。")
+        return
+    }
+
+    if (repo.isEmailBoundByOtherUser(email, excludeUserId = user.userId)) {
+        respondEmailVerifyError("该邮箱已被其他账号绑定。")
+        return
+    }
+
+    val verified = repo.verifyAndBindEmail(user.userId, email, code)
+    if (!verified) {
+        respondEmailVerifyError("验证码错误或已过期，请重新获取。")
+        return
+    }
+
+    respond(
+        HttpStatusCode.OK,
+        configHeaders = { append("HX-Redirect", "/account") },
+    )
+}
+
+private suspend fun CallContext.respondEmailVerifyError(error: String) {
+    respondEmailVerifyHtml {
+        p(classes = "app-error") {
+            id = "email-verify-area"
+            +error
+        }
+    }
+}
+
+private suspend fun CallContext.respondEmailCodeSent(success: String, email: String) {
+    respondEmailVerifyHtml {
+        p(classes = "app-error") {
+            id = "email-verify-area"
+        }
+        emailCodeVerifyForm(email = email, hint = success)
+    }
+}
+
+private suspend fun CallContext.respondEmailVerifyHtml(block: TagConsumer<*>.() -> Unit) {
+    respondText(
+        text = html(block),
+        contentType = ContentType.Text.Html,
+        status = HttpStatusCode.OK,
+    )
+}

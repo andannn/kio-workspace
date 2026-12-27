@@ -38,6 +38,7 @@ kotlin {
             implementation(libs.hash.sha2)
             implementation(libs.cryptography.core)
             implementation(libs.kotlinx.serialization.cbor)
+            implementation(libs.kotlinx.serialization.json)
             implementation(libs.kio.tls)
             implementation(libs.kio.postgres.connection)
             implementation(libs.kio.io)
@@ -48,7 +49,7 @@ kotlin {
     }
 }
 
-val sharedStaticIncludes = listOf("shared/**")
+val sharedStaticIncludes = listOf("shared/**", "dependencies/htmx-core/**")
 
 tasks.register<Sync>("prepareKauthDist") {
     dependsOn("linkReleaseExecutableLinuxX64")

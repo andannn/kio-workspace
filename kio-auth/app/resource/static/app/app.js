@@ -26,14 +26,14 @@ function setPasskeyLoginError(msg) {
 window.loginWithPasskey = async function() {
     setPasskeyLoginError("");
     if (!window.PublicKeyCredential || !navigator.credentials) {
-        setPasskeyLoginError("Current browser does not support passkeys.");
+        setPasskeyLoginError("当前浏览器不支持 Passkey。");
         return;
     }
 
     try {
-        const optRes = await fetch("/auth/passkey/login/options", { method: "POST" });
+        const optRes = await fetch("/login/passkey/options", { method: "POST" });
         if (!optRes.ok) {
-            setPasskeyLoginError("Failed to start passkey sign-in.");
+            setPasskeyLoginError("无法发起 Passkey 登录。");
             return;
         }
         const options = await optRes.json();
@@ -69,13 +69,13 @@ window.loginWithPasskey = async function() {
             challenge: options.challenge,
             responseJson: JSON.stringify(payload),
         });
-        const verifyRes = await fetch("/auth/passkey/login/verify", {
+        const verifyRes = await fetch("/login/passkey/verify", {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
             body,
         });
         if (!verifyRes.ok) {
-            setPasskeyLoginError("Passkey sign-in failed. Please try again.");
+            setPasskeyLoginError("Passkey 登录失败，请重试。");
             return;
         }
 
@@ -87,7 +87,7 @@ window.loginWithPasskey = async function() {
             return;
         }
         console.error("Passkey login failed", err);
-        setPasskeyLoginError("Passkey sign-in failed. Please try again.");
+        setPasskeyLoginError("Passkey 登录失败，请重试。");
     }
 };
 
@@ -108,7 +108,7 @@ window.registerPasskey = async function() {
     if (addBtn) addBtn.disabled = true;
 
     try {
-        const optRes = await fetch("/auth/passkey/register/options", { method: "POST" });
+        const optRes = await fetch("/account/passkey/register/options", { method: "POST" });
         if (!optRes.ok) {
             setPasskeyManageError("无法获取 Passkey 注册参数。");
             return;
@@ -151,7 +151,7 @@ window.registerPasskey = async function() {
             responseJson: JSON.stringify(payload),
             label,
         });
-        const verifyRes = await fetch("/auth/passkey/register/verify", {
+        const verifyRes = await fetch("/account/passkey/register/verify", {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
             body,
@@ -162,7 +162,16 @@ window.registerPasskey = async function() {
             return;
         }
 
-        window.location.reload();
+        if (labelInput) labelInput.value = "";
+        if (window.htmx) {
+            await window.htmx.ajax("GET", "/account/passkey", {
+                target: "#passkey-list-items",
+                select: "#passkey-list-items",
+                swap: "outerHTML",
+            });
+        } else {
+            window.location.reload();
+        }
     } catch (err) {
         if (err && (err.name === "AbortError" || err.name === "NotAllowedError")) {
             return;

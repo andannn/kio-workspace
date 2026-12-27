@@ -1,4 +1,4 @@
-package kio.auth
+package kio.auth.internal
 
 import dev.whyoleg.cryptography.CryptographyProvider
 import dev.whyoleg.cryptography.algorithms.EC

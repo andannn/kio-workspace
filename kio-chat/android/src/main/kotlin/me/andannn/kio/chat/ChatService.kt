@@ -440,7 +440,7 @@ class ChatServiceImpl(
     }
 
     override suspend fun getPasskeyRegisterOptions(): ApiResult<String> = tryGetResult {
-        httpClient.post("$AUTH_BASE_URL/auth/passkey/register/options").bodyAsText()
+        httpClient.post("$AUTH_BASE_URL/account/passkey/register/options").bodyAsText()
     }
 
     override suspend fun verifyPasskeyRegister(
@@ -449,7 +449,7 @@ class ChatServiceImpl(
         label: String,
     ): ApiResult<Unit> = tryGetResult {
         httpClient.submitForm(
-            url = "$AUTH_BASE_URL/auth/passkey/register/verify",
+            url = "$AUTH_BASE_URL/account/passkey/register/verify",
             formParameters = Parameters.build {
                 append("challenge", challenge)
                 append("responseJson", responseJson)
@@ -463,12 +463,12 @@ class ChatServiceImpl(
     }
 
     override suspend fun getPasskeyLoginOptions(): ApiResult<String> = tryGetResult {
-        httpClient.post("$AUTH_BASE_URL/auth/passkey/login/options").bodyAsText()
+        httpClient.post("$AUTH_BASE_URL/login/passkey/options").bodyAsText()
     }
 
     override suspend fun verifyPasskeyLogin(challenge: String, responseJson: String): ApiResult<Unit> = tryGetResult {
         httpClient.submitForm(
-            url = "$AUTH_BASE_URL/auth/passkey/login/verify",
+            url = "$AUTH_BASE_URL/login/passkey/verify",
             formParameters = Parameters.build {
                 append("challenge", challenge)
                 append("responseJson", responseJson)
@@ -479,11 +479,11 @@ class ChatServiceImpl(
     }
 
     override suspend fun listPasskeys(): ApiResult<List<PasskeyItem>> = tryGetResult {
-        httpClient.get("$AUTH_BASE_URL/auth/passkey/list").body()
+        httpClient.get("$AUTH_BASE_URL/account/passkey/list").body()
     }
 
     override suspend fun deletePasskey(credentialId: String): ApiResult<Unit> = tryGetResult {
-        httpClient.delete("$AUTH_BASE_URL/auth/passkey/$credentialId")
+        httpClient.delete("$AUTH_BASE_URL/account/passkey/$credentialId")
     }
 }
 

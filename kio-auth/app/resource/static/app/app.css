@@ -16,6 +16,18 @@
     text-align: center;
 }
 
+.auth-link-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    text-decoration: none;
+}
+
+.auth-link-button + .auth-link-button {
+    margin-top: 10px;
+}
+
 .auth-card label {
     display: block;
     margin: 16px 0 8px;
@@ -220,6 +232,72 @@
 .settings-row-danger {
     color: var(--danger-color);
     justify-content: center;
+}
+
+.settings-row-link {
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    transition: background var(--transition-fast);
+}
+
+.settings-row-link:hover {
+    background: var(--bg-surface-hover);
+}
+
+.settings-row-trailing {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.settings-chevron {
+    font-size: 1.125rem;
+    line-height: 1;
+    color: var(--text-muted);
+}
+
+.settings-back-link {
+    display: inline-block;
+    margin-bottom: 12px;
+    font-size: var(--font-body-md);
+    color: var(--primary-color);
+    text-decoration: none;
+}
+
+.settings-back-link:hover {
+    text-decoration: underline;
+}
+
+.settings-form-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+    background: var(--bg-secondary);
+}
+
+.settings-form-block label {
+    font-size: var(--font-label-md);
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.settings-input-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.settings-group > .app-error {
+    margin: 0;
+}
+
+.settings-success {
+    margin: 0;
+    font-size: var(--font-body-md);
+    color: var(--primary-color);
 }
 
 .settings-row-danger:hover {
