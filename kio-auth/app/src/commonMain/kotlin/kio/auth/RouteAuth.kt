@@ -88,8 +88,14 @@ private suspend fun CallContext.handleRoot() {
 context(repo: AuthRepository)
 private suspend fun CallContext.handleAccountPage() {
     val user = requirePageUser("/account") ?: return
+    val userRow = repo.findUserById(user.userId)
     val passkeys = repo.getPasskeyCredentialsByUserId(user.userId)
-    authAccountPage(user, passkeys)
+    authAccountPage(
+        user = user,
+        passkeys = passkeys,
+        email = userRow?.email,
+        emailVerified = userRow?.emailVerified ?: false,
+    )
 }
 
 context(repo: AuthRepository)

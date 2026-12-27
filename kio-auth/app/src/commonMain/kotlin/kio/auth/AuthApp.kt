@@ -27,6 +27,7 @@ suspend fun CoroutineScope.authApp(
 ) = coroutineScope {
     val pool = createPgPool(env.db, maxConnections = 5)
     val repo = AuthRepository(pool)
+    val emailSender = EmailVerificationSender(DATA_SOURCE, repo, env.smtp)
 
     launch {
         httpServer(serverSocket = internalSocket) {
@@ -53,7 +54,7 @@ suspend fun CoroutineScope.authApp(
                     env = env,
                     cookieSecure = cookieSecure,
                 )
-                mailRoutes(env = env)
+                mailRoutes(emailSender = emailSender)
                 passkeyAuthRoutes(
                     env = env,
                     cookieSecure = cookieSecure,

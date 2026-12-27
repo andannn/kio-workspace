@@ -65,7 +65,36 @@ on passkey_challenges(expires_at);
     """.trimIndent()
 )
 
+val migration_3 = Migration(
+    version = 3,
+    name = "add_user_email_and_verifications",
+    sql = """
+ALTER TABLE users ADD COLUMN email TEXT;
+ALTER TABLE users ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique
+ON users(LOWER(email))
+WHERE email IS NOT NULL;
+
+CREATE TABLE email_verifications (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email TEXT NOT NULL,
+    code TEXT NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '10 minutes'),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_email_verifications_user_id
+ON email_verifications(user_id);
+
+CREATE INDEX IF NOT EXISTS idx_email_verifications_expires_at
+ON email_verifications(expires_at);
+    """.trimIndent()
+)
+
 val migrations = listOf(
     migration_1,
     migration_2,
+    migration_3,
 )

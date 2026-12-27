@@ -14,6 +14,11 @@ interface AuthRepository {
     suspend fun findActiveUserBySessionId(sessionId: String): AuthUser?
     suspend fun deleteSession(sessionId: String)
 
+    suspend fun isEmailBoundByOtherUser(email: String, excludeUserId: Long): Boolean
+    suspend fun hasRecentEmailVerification(userId: Long, cooldownSeconds: Long = 60): Boolean
+    suspend fun createEmailVerification(userId: Long, email: String, code: String)
+    suspend fun verifyAndBindEmail(userId: Long, email: String, code: String): Boolean
+
     suspend fun createPasskeyChallenge(challenge: String, userId: Long?)
     suspend fun consumePasskeyChallenge(challenge: String, expectedUserId: Long? = null): Boolean
     suspend fun getPasskeyCredentialById(credentialId: String): PasskeyCredentialEntity?
@@ -59,6 +64,19 @@ private class AuthRepositoryImpl(
     override suspend fun deleteSession(sessionId: String) {
         pgPool.useConnection { it.deleteSession(sessionId) }
     }
+
+    override suspend fun isEmailBoundByOtherUser(email: String, excludeUserId: Long): Boolean =
+        pgPool.useConnection { it.isEmailBoundByOtherUser(email, excludeUserId) }
+
+    override suspend fun hasRecentEmailVerification(userId: Long, cooldownSeconds: Long): Boolean =
+        pgPool.useConnection { it.hasRecentEmailVerification(userId, cooldownSeconds) }
+
+    override suspend fun createEmailVerification(userId: Long, email: String, code: String) {
+        pgPool.useConnection { it.createEmailVerification(userId, email, code) }
+    }
+
+    override suspend fun verifyAndBindEmail(userId: Long, email: String, code: String): Boolean =
+        pgPool.useConnection { it.verifyAndBindEmail(userId, email, code) }
 
     override suspend fun createPasskeyChallenge(challenge: String, userId: Long?) {
         pgPool.useConnection { it.createPasskeyChallenge(challenge, userId) }

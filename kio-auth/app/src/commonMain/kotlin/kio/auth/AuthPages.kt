@@ -269,6 +269,7 @@ suspend fun CallContext.authAccountPage(
 
 suspend fun CallContext.authEmailPage(
     email: String? = null,
+    emailVerified: Boolean = false,
 ) {
     respondHtml(status = HttpStatusCode.OK) {
         authHead("邮箱认证 - Kio Auth")
@@ -280,14 +281,17 @@ suspend fun CallContext.authEmailPage(
                     p(classes = "settings-subtitle") {
                         if (email.isNullOrBlank()) {
                             +"绑定并验证你的邮箱，用于账号安全与找回密码"
+                        } else if (emailVerified) {
+                            +"当前绑定邮箱：$email（已认证）"
                         } else {
-                            +"当前绑定邮箱：$email"
+                            +"当前绑定邮箱：$email（未认证）"
                         }
                     }
                 }
 
                 section(classes = "settings-group") {
                     div(classes = "settings-list") {
+                        id = "email-code-form"
                         form(action = "/account/email/send", method = FormMethod.post, classes = "settings-form-block") {
                             attributes["novalidate"] = ""
                             hxPost = "/account/email/send"
@@ -314,6 +318,43 @@ suspend fun CallContext.authEmailPage(
                         id = "email-verify-area"
                     }
                 }
+            }
+        }
+    }
+}
+
+fun TagConsumer<*>.emailCodeVerifyForm(
+    email: String,
+    hint: String,
+) {
+    div(classes = "settings-list") {
+        id = "email-code-form"
+        attributes["hx-swap-oob"] = "true"
+        form(action = "/account/email/verify", method = FormMethod.post, classes = "settings-form-block") {
+            attributes["novalidate"] = ""
+            hxPost = "/account/email/verify"
+            hxTarget = "#email-verify-area"
+            hxSwap = "outerHTML"
+            attributes["hx-disabled-elt"] = "find button"
+            input(type = InputType.hidden, name = "email") {
+                value = email
+            }
+            label {
+                htmlFor = "email-code"
+                +"验证码"
+            }
+            p(classes = "settings-success") {
+                +hint
+            }
+            div(classes = "settings-input-row") {
+                input(type = InputType.text, name = "code", classes = "app-input settings-inline-input") {
+                    id = "email-code"
+                    placeholder = "请输入 6 位验证码"
+                    maxLength = "6"
+                    autoComplete = "one-time-code"
+                    required = true
+                }
+                secondaryButton(label = "验证并绑定", type = ButtonType.submit, extraClasses = "settings-action-btn")
             }
         }
     }

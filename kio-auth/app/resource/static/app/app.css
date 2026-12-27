@@ -284,9 +284,6 @@
 
 .settings-success {
     margin: 0;
-    padding: 10px 12px;
-    border-radius: var(--radius-sm);
-    background: var(--bg-secondary);
     font-size: var(--font-body-md);
     color: var(--primary-color);
 }

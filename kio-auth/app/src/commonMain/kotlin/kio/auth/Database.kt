@@ -5,9 +5,11 @@ import kio.postgres.conn.PgConnection
 import kio.postgres.conn.exec
 import kio.postgres.conn.param
 import kio.postgres.conn.query
+import kio.postgres.types.PgBool
 import kio.postgres.types.PgInt8
 import kio.postgres.types.PgText
 import kio.postgres.types.PgTimestampTz
+import kio.postgres.types.PostgresBoolSerializer
 import kio.postgres.types.PostgresInt8Serializer
 import kio.postgres.types.PostgresTextSerializer
 import kotlinx.coroutines.flow.firstOrNull
@@ -29,6 +31,10 @@ data class AuthUserRow(
     val passwordHash: PgText,
     @SerialName("status")
     val status: PgText,
+    @SerialName("email")
+    val email: PgText? = null,
+    @SerialName("email_verified")
+    val emailVerified: PgBool = false,
 )
 
 @Serializable
@@ -64,10 +70,10 @@ fun hashPassword(password: String): String {
 suspend fun PgConnection.createUser(username: String, passwordHash: String, nickname: String = username): AuthUserRow? {
     return query<AuthUserRow>(
         """
-        insert into users (username, password_hash, nickname)
-        values ($1, $2, $3)
-        on conflict (username) do nothing
-        returning id, username, nickname, password_hash, status
+        INSERT INTO users (username, password_hash, nickname)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (username) DO NOTHING
+        RETURNING id, username, nickname, password_hash, status, email, email_verified
         """.trimIndent()
     ) {
         param(username, PostgresTextSerializer)
@@ -79,10 +85,10 @@ suspend fun PgConnection.createUser(username: String, passwordHash: String, nick
 suspend fun PgConnection.findUserByUsername(username: String): AuthUserRow? {
     return query<AuthUserRow>(
         """
-        select id, username, nickname, password_hash, status
-        from users
-        where username = $1
-        limit 1
+        SELECT id, username, nickname, password_hash, status, email, email_verified
+        FROM users
+        WHERE username = $1
+        LIMIT 1
         """.trimIndent()
     ) {
         param(username, PostgresTextSerializer)
@@ -92,8 +98,8 @@ suspend fun PgConnection.findUserByUsername(username: String): AuthUserRow? {
 suspend fun PgConnection.createSession(userId: Long, sessionId: String, ttlSeconds: Long) {
     val ret = exec(
         """
-        insert into sessions (id, user_id, expires_at)
-        values ($1, $2, now() + ($3 || ' seconds')::interval)
+        INSERT INTO sessions (id, user_id, expires_at)
+        VALUES ($1, $2, NOW() + ($3 || ' seconds')::INTERVAL)
         """.trimIndent()
     ) {
         param(sessionId, PostgresTextSerializer)
@@ -119,13 +125,13 @@ suspend fun PgConnection.findActiveUserBySessionId(sessionId: String): AuthUser?
 
     val row = query<SessionUserRow>(
         """
-        select u.id, u.username, u.nickname
-        from sessions s
-        join users u on u.id = s.user_id
-        where s.id = $1
-          and s.expires_at > now()
-          and u.status = 'ACTIVE'
-        limit 1
+        SELECT u.id, u.username, u.nickname
+        FROM sessions s
+        JOIN users u ON u.id = s.user_id
+        WHERE s.id = $1
+          AND s.expires_at > NOW()
+          AND u.status = 'ACTIVE'
+        LIMIT 1
         """.trimIndent()
     ) {
         param(sessionId, PostgresTextSerializer)
@@ -135,7 +141,7 @@ suspend fun PgConnection.findActiveUserBySessionId(sessionId: String): AuthUser?
 }
 
 suspend fun PgConnection.deleteSession(sessionId: String) {
-    exec("delete from sessions where id = $1") {
+    exec("DELETE FROM sessions WHERE id = $1") {
         param(sessionId, PostgresTextSerializer)
     }
 }
@@ -143,14 +149,102 @@ suspend fun PgConnection.deleteSession(sessionId: String) {
 suspend fun PgConnection.findUserById(userId: Long): AuthUserRow? {
     return query<AuthUserRow>(
         """
-        select id, username, nickname, password_hash, status
-        from users
-        where id = $1
-        limit 1
+        SELECT id, username, nickname, password_hash, status, email, email_verified
+        FROM users
+        WHERE id = $1
+        LIMIT 1
         """.trimIndent()
     ) {
         param(userId, PostgresInt8Serializer)
     }.firstOrNull()
+}
+
+suspend fun PgConnection.isEmailBoundByOtherUser(email: String, excludeUserId: Long): Boolean {
+    @Serializable
+    class ExistsRow(@SerialName("id") val id: PgInt8)
+
+    val row = query<ExistsRow>(
+        """
+        SELECT id
+        FROM users
+        WHERE LOWER(email) = LOWER($1)
+          AND id <> $2
+        LIMIT 1
+        """.trimIndent()
+    ) {
+        param(email, PostgresTextSerializer)
+        param(excludeUserId, PostgresInt8Serializer)
+    }.firstOrNull()
+    return row != null
+}
+
+suspend fun PgConnection.hasRecentEmailVerification(userId: Long, cooldownSeconds: Long = 60): Boolean {
+    @Serializable
+    class RecentRow(@SerialName("id") val id: PgInt8)
+
+    val row = query<RecentRow>(
+        """
+        SELECT id
+        FROM email_verifications
+        WHERE user_id = $1
+          AND created_at > NOW() - ($2 || ' seconds')::INTERVAL
+        LIMIT 1
+        """.trimIndent()
+    ) {
+        param(userId, PostgresInt8Serializer)
+        param(cooldownSeconds.toString(), PostgresTextSerializer)
+    }.firstOrNull()
+    return row != null
+}
+
+suspend fun PgConnection.createEmailVerification(userId: Long, email: String, code: String) {
+    exec("DELETE FROM email_verifications WHERE expires_at <= NOW() OR user_id = $1") {
+        param(userId, PostgresInt8Serializer)
+    }
+    exec(
+        """
+        INSERT INTO email_verifications (user_id, email, code)
+        VALUES ($1, $2, $3)
+        """.trimIndent()
+    ) {
+        param(userId, PostgresInt8Serializer)
+        param(email, PostgresTextSerializer)
+        param(code, PostgresTextSerializer)
+    }
+}
+
+suspend fun PgConnection.verifyAndBindEmail(userId: Long, email: String, code: String): Boolean {
+    @Serializable
+    class VerifiedRow(@SerialName("id") val id: PgInt8)
+
+    val consumed = query<VerifiedRow>(
+        """
+        DELETE FROM email_verifications
+        WHERE user_id = $1
+          AND LOWER(email) = LOWER($2)
+          AND code = $3
+          AND expires_at > NOW()
+        RETURNING id
+        """.trimIndent()
+    ) {
+        param(userId, PostgresInt8Serializer)
+        param(email, PostgresTextSerializer)
+        param(code, PostgresTextSerializer)
+    }.firstOrNull() ?: return false
+
+    exec(
+        """
+        UPDATE users
+        SET email = $2,
+            email_verified = TRUE,
+            updated_at = NOW()
+        WHERE id = $1
+        """.trimIndent()
+    ) {
+        param(userId, PostgresInt8Serializer)
+        param(email, PostgresTextSerializer)
+    }
+    return true
 }
 
 suspend fun PgConnection.upsertPasskeyCredential(
@@ -163,7 +257,7 @@ suspend fun PgConnection.upsertPasskeyCredential(
 ) {
     exec(
         """
-        insert into passkey_credentials (
+        INSERT INTO passkey_credentials (
             credential_id,
             user_id,
             public_key_x,
@@ -171,13 +265,13 @@ suspend fun PgConnection.upsertPasskeyCredential(
             sign_count,
             label
         )
-        values ($1, $2, $3, $4, $5, $6)
-        on conflict (credential_id) do update set
-            user_id = excluded.user_id,
-            public_key_x = excluded.public_key_x,
-            public_key_y = excluded.public_key_y,
-            sign_count = excluded.sign_count,
-            label = excluded.label
+        VALUES ($1, $2, $3, $4, $5, $6)
+        ON CONFLICT (credential_id) DO UPDATE SET
+            user_id = EXCLUDED.user_id,
+            public_key_x = EXCLUDED.public_key_x,
+            public_key_y = EXCLUDED.public_key_y,
+            sign_count = EXCLUDED.sign_count,
+            label = EXCLUDED.label
         """.trimIndent()
     ) {
         param(credentialId, PostgresTextSerializer)
@@ -192,10 +286,10 @@ suspend fun PgConnection.upsertPasskeyCredential(
 suspend fun PgConnection.getPasskeyCredentialById(credentialId: String): PasskeyCredentialEntity? {
     return query<PasskeyCredentialEntity>(
         """
-        select credential_id, user_id, public_key_x, public_key_y, sign_count, label, created_at, last_used_at
-        from passkey_credentials
-        where credential_id = $1
-        limit 1
+        SELECT credential_id, user_id, public_key_x, public_key_y, sign_count, label, created_at, last_used_at
+        FROM passkey_credentials
+        WHERE credential_id = $1
+        LIMIT 1
         """.trimIndent()
     ) {
         param(credentialId, PostgresTextSerializer)
@@ -205,10 +299,10 @@ suspend fun PgConnection.getPasskeyCredentialById(credentialId: String): Passkey
 suspend fun PgConnection.getPasskeyCredentialsByUserId(userId: Long): List<PasskeyCredentialEntity> {
     return query<PasskeyCredentialEntity>(
         """
-        select credential_id, user_id, public_key_x, public_key_y, sign_count, label, created_at, last_used_at
-        from passkey_credentials
-        where user_id = $1
-        order by created_at desc
+        SELECT credential_id, user_id, public_key_x, public_key_y, sign_count, label, created_at, last_used_at
+        FROM passkey_credentials
+        WHERE user_id = $1
+        ORDER BY created_at DESC
         """.trimIndent()
     ) {
         param(userId, PostgresInt8Serializer)
@@ -218,10 +312,10 @@ suspend fun PgConnection.getPasskeyCredentialsByUserId(userId: Long): List<Passk
 suspend fun PgConnection.touchPasskeyCredentialUsage(credentialId: String, signCount: Long) {
     exec(
         """
-        update passkey_credentials
-        set sign_count = $2,
-            last_used_at = now()
-        where credential_id = $1
+        UPDATE passkey_credentials
+        SET sign_count = $2,
+            last_used_at = NOW()
+        WHERE credential_id = $1
         """.trimIndent()
     ) {
         param(credentialId, PostgresTextSerializer)
@@ -235,9 +329,9 @@ suspend fun PgConnection.deletePasskeyCredential(credentialId: String, userId: L
 
     val row = query<DeletedRow>(
         """
-        delete from passkey_credentials
-        where credential_id = $1 and user_id = $2
-        returning credential_id
+        DELETE FROM passkey_credentials
+        WHERE credential_id = $1 AND user_id = $2
+        RETURNING credential_id
         """.trimIndent()
     ) {
         param(credentialId, PostgresTextSerializer)
@@ -247,11 +341,11 @@ suspend fun PgConnection.deletePasskeyCredential(credentialId: String, userId: L
 }
 
 suspend fun PgConnection.createPasskeyChallenge(challenge: String, userId: Long?) {
-    exec("delete from passkey_challenges where expires_at <= now()")
+    exec("DELETE FROM passkey_challenges WHERE expires_at <= NOW()")
     exec(
         """
-        insert into passkey_challenges (challenge, user_id)
-        values ($1, $2)
+        INSERT INTO passkey_challenges (challenge, user_id)
+        VALUES ($1, $2)
         """.trimIndent()
     ) {
         param(challenge, PostgresTextSerializer)
@@ -266,9 +360,9 @@ suspend fun PgConnection.consumePasskeyChallenge(challenge: String, expectedUser
     val row = if (expectedUserId != null) {
         query<ConsumedChallenge>(
             """
-            delete from passkey_challenges
-            where challenge = $1 and user_id = $2 and expires_at > now()
-            returning challenge
+            DELETE FROM passkey_challenges
+            WHERE challenge = $1 AND user_id = $2 AND expires_at > NOW()
+            RETURNING challenge
             """.trimIndent()
         ) {
             param(challenge, PostgresTextSerializer)
@@ -277,9 +371,9 @@ suspend fun PgConnection.consumePasskeyChallenge(challenge: String, expectedUser
     } else {
         query<ConsumedChallenge>(
             """
-            delete from passkey_challenges
-            where challenge = $1 and user_id is null and expires_at > now()
-            returning challenge
+            DELETE FROM passkey_challenges
+            WHERE challenge = $1 AND user_id IS NULL AND expires_at > NOW()
+            RETURNING challenge
             """.trimIndent()
         ) {
             param(challenge, PostgresTextSerializer)

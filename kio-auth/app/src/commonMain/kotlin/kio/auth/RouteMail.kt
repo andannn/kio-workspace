@@ -7,56 +7,101 @@ import kio.http.Route
 import kio.http.get
 import kio.http.post
 import kio.http.receiveFormParameters
+import kio.http.respond
 import kio.http.respondText
 import kio.http.route
-import kio.shared.EmailMessage
 import kio.shared.html
-import kio.shared.sendSmtpEmail
+import kotlinx.html.TagConsumer
 import kotlinx.html.id
 import kotlinx.html.p
-import kotlin.random.Random
 
 context(repo: AuthRepository)
-fun Route.mailRoutes(env: AuthEnv) {
+fun Route.mailRoutes(emailSender: EmailVerificationSender) {
     route("/account/email") {
         get { call -> call.handleEmailPage() }
-        post("send") { call -> call.handleSendEmailCode(env) }
+        post("send") { call -> call.handleSendEmailCode(emailSender) }
+        post("verify") { call -> call.handleVerifyEmailCode() }
     }
 }
 
 context(repo: AuthRepository)
 private suspend fun CallContext.handleEmailPage() {
-    requirePageUser("/account/email") ?: return
-    authEmailPage()
+    val user = requirePageUser("/account/email") ?: return
+    val userRow = repo.findUserById(user.userId)
+    authEmailPage(
+        email = userRow?.email,
+        emailVerified = userRow?.emailVerified ?: false,
+    )
 }
 
 context(repo: AuthRepository)
-private suspend fun CallContext.handleSendEmailCode(env: AuthEnv) {
-    requirePageUser("/account/email") ?: return
+private suspend fun CallContext.handleSendEmailCode(emailSender: EmailVerificationSender) {
+    val user = requirePageUser("/account/email") ?: return
 
     val params = receiveFormParameters()
     val email = params["email"]?.trim().orEmpty()
     if (!isValidEmail(email)) {
-        respondEmailVerifyResult(error = "请输入有效的邮箱地址。")
+        respondEmailVerifyError("请输入有效的邮箱地址。")
         return
     }
 
-    val code = Random.nextInt(100000, 1000000).toString()
-    try {
-        sendSmtpEmail(
-            config = env.smtp,
-            message = EmailMessage(
-                to = email,
-                subject = "Kio Auth 邮箱验证码",
-                textBody = "你的邮箱验证码是：$code\n\n如果这不是你的操作，请忽略此邮件。",
-            ),
+    val userRow = repo.findUserById(user.userId)
+    if (userRow != null && userRow.emailVerified && userRow.email.equals(email, ignoreCase = true)) {
+        respondEmailVerifyError("该邮箱已完成认证，无需重复绑定。")
+        return
+    }
+
+    if (repo.isEmailBoundByOtherUser(email, excludeUserId = user.userId)) {
+        respondEmailVerifyError("该邮箱已被其他账号绑定。")
+        return
+    }
+
+    if (repo.hasRecentEmailVerification(user.userId)) {
+        respondEmailVerifyError("发送过于频繁，请 60 秒后再试。")
+        return
+    }
+
+    when (val result = emailSender.sendVerificationCode(user.userId, email)) {
+        SendVerificationCodeResult.Success -> respondEmailCodeSent(
+            success = "验证码已发送至 $email，请查收邮箱。",
+            email = email,
         )
-    } catch (e: Exception) {
-        respondEmailVerifyResult(error = "发送失败：${e.message ?: "未知错误"}")
+
+        is SendVerificationCodeResult.Error -> respondEmailVerifyError("发送失败：${result.message}")
+    }
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handleVerifyEmailCode() {
+    val user = requirePageUser("/account/email") ?: return
+
+    val params = receiveFormParameters()
+    val email = params["email"]?.trim().orEmpty()
+    val code = params["code"]?.trim().orEmpty()
+    if (!isValidEmail(email)) {
+        respondEmailVerifyError("请输入有效的邮箱地址。")
+        return
+    }
+    if (code.length != 6 || !code.all { it.isDigit() }) {
+        respondEmailVerifyError("请输入 6 位数字验证码。")
         return
     }
 
-    respondEmailVerifyResult(success = "验证码已发送至 $email，请查收邮箱。")
+    if (repo.isEmailBoundByOtherUser(email, excludeUserId = user.userId)) {
+        respondEmailVerifyError("该邮箱已被其他账号绑定。")
+        return
+    }
+
+    val verified = repo.verifyAndBindEmail(user.userId, email, code)
+    if (!verified) {
+        respondEmailVerifyError("验证码错误或已过期，请重新获取。")
+        return
+    }
+
+    respond(
+        HttpStatusCode.OK,
+        configHeaders = { append("HX-Redirect", "/account") },
+    )
 }
 
 private fun isValidEmail(email: String): Boolean {
@@ -67,24 +112,27 @@ private fun isValidEmail(email: String): Boolean {
     return domain.contains('.') && !domain.startsWith('.') && !domain.endsWith('.')
 }
 
-private suspend fun CallContext.respondEmailVerifyResult(
-    success: String? = null,
-    error: String? = null,
-) {
+private suspend fun CallContext.respondEmailVerifyError(error: String) {
+    respondEmailVerifyHtml {
+        p(classes = "app-error") {
+            id = "email-verify-area"
+            +error
+        }
+    }
+}
+
+private suspend fun CallContext.respondEmailCodeSent(success: String, email: String) {
+    respondEmailVerifyHtml {
+        p(classes = "app-error") {
+            id = "email-verify-area"
+        }
+        emailCodeVerifyForm(email = email, hint = success)
+    }
+}
+
+private suspend fun CallContext.respondEmailVerifyHtml(block: TagConsumer<*>.() -> Unit) {
     respondText(
-        text = html {
-            if (error != null) {
-                p(classes = "app-error") {
-                    id = "email-verify-area"
-                    +error
-                }
-            } else if (success != null) {
-                p(classes = "settings-success") {
-                    id = "email-verify-area"
-                    +success
-                }
-            }
-        },
+        text = html(block),
         contentType = ContentType.Text.Html,
         status = HttpStatusCode.OK,
     )
