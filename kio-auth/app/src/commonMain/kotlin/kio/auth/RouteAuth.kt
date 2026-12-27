@@ -17,70 +17,41 @@ import kio.http.receiveFormParameters
 import kio.http.requestCookies
 import kio.http.respond
 import kio.http.respondText
-import kio.postgres.conn.PgConnectionPool
-import kio.postgres.conn.useConnection
+import kio.http.route
+import kio.shared.html
+import kotlinx.html.id
+import kotlinx.html.p
 import kotlin.uuid.Uuid
 
 internal const val SESSION_TTL_SECONDS = 30L * 24 * 60 * 60
 
+context(repo: AuthRepository)
 fun Route.authPublicRoutes(
-    pool: PgConnectionPool,
     env: AuthEnv,
     cookieSecure: Boolean = false,
 ) {
-    get("/") { call ->
-        val target = if (call.findSessionUser(pool) != null) "/account" else "/login"
-        call.respond(HttpStatusCode.Found, configHeaders = { append("Location", target) })
+    get("/") { call -> call.handleRoot() }
+
+    route("/account") {
+        get { call -> call.handleAccountPage() }
+        get("passkey") { call -> call.handlePasskeyPage() }
     }
 
-    get("/account") { call ->
-        val user = call.findSessionUser(pool)
-        if (user == null) {
-            val loginLocation = "/login?redirect=${"/account".encodeURLParameter()}"
-            call.respond(HttpStatusCode.Found, configHeaders = { append("Location", loginLocation) })
-            return@get
-        }
-        val passkeys = pool.useConnection { it.getPasskeyCredentialsByUserId(user.userId) }
-        call.authAccountPage(user, passkeys)
+    route("/login") {
+        get { call -> call.handleLoginPage() }
+        post { call -> call.handleLogin(env, cookieSecure) }
     }
 
-    post("/account/passkeys/{credentialId}/delete") { call ->
-        val user = call.findSessionUser(pool)
-        if (user == null) {
-            call.respond(HttpStatusCode.Found, configHeaders = { append("Location", "/login") })
-            return@post
-        }
-        val credentialId = call.requestParameters["credentialId"]
-        if (!credentialId.isNullOrBlank()) {
-            pool.useConnection { it.deletePasskeyCredential(credentialId, user.userId) }
-        }
-        call.respond(HttpStatusCode.SeeOther, configHeaders = { append("Location", "/account") })
+    route("/register") {
+        get { call -> call.handleRegisterPage() }
+        post { call -> call.handleRegister(env, cookieSecure) }
     }
 
-    get("/login") { call ->
-        val redirect = call.requestParameters["redirect"]
-        call.authLoginPage(redirect = redirect)
-    }
-
-    post("/login") { call ->
-        call.handleLogin(pool, env, cookieSecure)
-    }
-
-    get("/register") { call ->
-        val redirect = call.requestParameters["redirect"]
-        call.authRegisterPage(redirect = redirect)
-    }
-
-    post("/register") { call ->
-        call.handleRegister(pool, env, cookieSecure)
-    }
-
-    post("/logout") { call ->
-        call.handleLogout(pool, env, cookieSecure)
-    }
+    post("/logout") { call -> call.handleLogout(env, cookieSecure) }
 }
 
-fun Route.authInternalRoutes(pool: PgConnectionPool) {
+context(repo: AuthRepository)
+fun Route.authInternalRoutes() {
     get("/internal/session") { call ->
         val sessionId = call.requestParameters["id"]
         if (sessionId.isNullOrBlank()) {
@@ -88,7 +59,7 @@ fun Route.authInternalRoutes(pool: PgConnectionPool) {
             return@get
         }
 
-        val user = pool.useConnection { it.findActiveUserBySessionId(sessionId) }
+        val user = repo.findActiveUserBySessionId(sessionId)
         if (user == null) {
             call.respond(HttpStatusCode.Unauthorized)
             return@get
@@ -108,41 +79,64 @@ fun Route.authInternalRoutes(pool: PgConnectionPool) {
     }
 }
 
+context(repo: AuthRepository)
+private suspend fun CallContext.handleRoot() {
+    val target = if (findSessionUser() != null) "/account" else "/login"
+    respond(HttpStatusCode.Found, configHeaders = { append("Location", target) })
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handleAccountPage() {
+    val user = requirePageUser("/account") ?: return
+    val passkeys = repo.getPasskeyCredentialsByUserId(user.userId)
+    authAccountPage(user, passkeys)
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handlePasskeyPage() {
+    val user = requirePageUser("/account/passkey") ?: return
+    val passkeys = repo.getPasskeyCredentialsByUserId(user.userId)
+    authPasskeyPage(passkeys)
+}
+
+private suspend fun CallContext.handleLoginPage() {
+    authLoginPage(redirect = requestParameters["redirect"])
+}
+
+private suspend fun CallContext.handleRegisterPage() {
+    authRegisterPage(redirect = requestParameters["redirect"])
+}
+
+context(repo: AuthRepository)
 private suspend fun CallContext.handleLogin(
-    pool: PgConnectionPool,
     env: AuthEnv,
     cookieSecure: Boolean,
 ) {
     val params = receiveFormParameters()
     val username = params["username"]?.trim().orEmpty()
-    val nickname = params["nickname"]?.trim()?.takeIf { it.isNotEmpty() } ?: username
     val password = params["password"].orEmpty()
     val redirect = params["redirect"]
 
     if (username.isEmpty() || password.isEmpty()) {
-        respondAuthError(HttpStatusCode.BadRequest, "Username and password are required.") {
-            authLoginPage(redirect = redirect, error = "Username and password are required.", status = HttpStatusCode.BadRequest)
-        }
+        respondAuthError(HttpStatusCode.BadRequest, "请输入用户名和密码。")
         return
     }
 
-    val user = pool.useConnection { it.findUserByUsername(username) }
+    val user = repo.findUserByUsername(username)
     if (user == null || user.status != "ACTIVE" || hashPassword(password) != user.passwordHash) {
-        respondAuthError(HttpStatusCode.Unauthorized, "Invalid username or password.") {
-            authLoginPage(redirect = redirect, error = "Invalid username or password.", status = HttpStatusCode.Unauthorized)
-        }
+        respondAuthError(HttpStatusCode.Unauthorized, "用户名或密码错误。")
         return
     }
 
     val sessionId = Uuid.random().toString()
-    pool.useConnection { it.createSession(user.id, sessionId, SESSION_TTL_SECONDS) }
+    repo.createSession(user.id, sessionId, SESSION_TTL_SECONDS)
 
     val cookie = sessionCookie(sessionId, env.cookieDomain, cookieSecure, maxAge = SESSION_TTL_SECONDS.toInt())
     respondAuthSuccess(cookie = cookie, redirect = redirect)
 }
 
+context(repo: AuthRepository)
 private suspend fun CallContext.handleRegister(
-    pool: PgConnectionPool,
     env: AuthEnv,
     cookieSecure: Boolean,
 ) {
@@ -154,49 +148,55 @@ private suspend fun CallContext.handleRegister(
     val redirect = params["redirect"]
 
     if (username.isEmpty() || password.isEmpty() || confirmPassword.isEmpty()) {
-        respondAuthError(HttpStatusCode.BadRequest, "Please fill in all fields.") {
-            authRegisterPage(redirect = redirect, error = "Please fill in all fields.", status = HttpStatusCode.BadRequest)
-        }
+        respondAuthError(HttpStatusCode.BadRequest, "请填写所有必填项。")
         return
     }
 
     if (password != confirmPassword) {
-        respondAuthError(HttpStatusCode.BadRequest, "Passwords do not match.") {
-            authRegisterPage(redirect = redirect, error = "Passwords do not match.", status = HttpStatusCode.BadRequest)
-        }
+        respondAuthError(HttpStatusCode.BadRequest, "两次输入的密码不一致。")
         return
     }
 
     val passwordHash = hashPassword(password)
-    val user = pool.useConnection { it.createUser(username, passwordHash, nickname) }
+    val user = repo.createUser(username, passwordHash, nickname)
     if (user == null) {
-        respondAuthError(HttpStatusCode.Conflict, "This username is already taken.") {
-            authRegisterPage(redirect = redirect, error = "This username is already taken.", status = HttpStatusCode.Conflict)
-        }
+        respondAuthError(HttpStatusCode.Conflict, "该用户名已被占用。")
         return
     }
 
     val sessionId = Uuid.random().toString()
-    pool.useConnection { it.createSession(user.id, sessionId, SESSION_TTL_SECONDS) }
+    repo.createSession(user.id, sessionId, SESSION_TTL_SECONDS)
 
     val cookie = sessionCookie(sessionId, env.cookieDomain, cookieSecure, maxAge = SESSION_TTL_SECONDS.toInt())
     respondAuthSuccess(cookie = cookie, redirect = redirect)
 }
 
-private suspend fun CallContext.findSessionUser(pool: PgConnectionPool): AuthUser? {
+context(repo: AuthRepository)
+private suspend fun CallContext.findSessionUser(): AuthUser? {
     val sessionId = requestCookies()["session"]
     if (sessionId.isNullOrBlank()) return null
-    return pool.useConnection { it.findActiveUserBySessionId(sessionId) }
+    return repo.findActiveUserBySessionId(sessionId)
 }
 
+context(repo: AuthRepository)
+internal suspend fun CallContext.requirePageUser(redirectPath: String): AuthUser? {
+    val user = findSessionUser()
+    if (user == null) {
+        val loginLocation = "/login?redirect=${redirectPath.encodeURLParameter()}"
+        respond(HttpStatusCode.Found, configHeaders = { append("Location", loginLocation) })
+        return null
+    }
+    return user
+}
+
+context(repo: AuthRepository)
 private suspend fun CallContext.handleLogout(
-    pool: PgConnectionPool,
     env: AuthEnv,
     cookieSecure: Boolean,
 ) {
     val sessionId = requestCookies()["session"]
     if (!sessionId.isNullOrBlank()) {
-        pool.useConnection { it.deleteSession(sessionId) }
+        repo.deleteSession(sessionId)
     }
 
     val clearedCookie = sessionCookie("", env.cookieDomain, cookieSecure, maxAge = 0)
@@ -225,12 +225,20 @@ private fun CallContext.isApiClient(): Boolean {
 private suspend fun CallContext.respondAuthError(
     status: HttpStatusCode,
     message: String,
-    renderHtml: suspend CallContext.() -> Unit,
 ) {
     if (isApiClient()) {
         respond(status, message)
     } else {
-        renderHtml()
+        respondText(
+            text = html {
+                p(classes = "app-error") {
+                    id = "auth-error"
+                    +message
+                }
+            },
+            contentType = ContentType.Text.Html,
+            status = HttpStatusCode.OK,
+        )
     }
 }
 
@@ -238,18 +246,18 @@ private suspend fun CallContext.respondAuthSuccess(
     cookie: Cookie,
     redirect: String?,
 ) {
+    val target = redirect?.takeIf { it.isNotBlank() } ?: "/"
     if (isApiClient()) {
         respond(
             HttpStatusCode.OK,
             configHeaders = { appendCookie(cookie) },
         )
     } else {
-        val target = redirect?.takeIf { it.isNotBlank() } ?: "/"
         respond(
-            HttpStatusCode.Found,
+            HttpStatusCode.OK,
             configHeaders = {
                 appendCookie(cookie)
-                append("Location", target)
+                append("HX-Redirect", target)
             },
         )
     }

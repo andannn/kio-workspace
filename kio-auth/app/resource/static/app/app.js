@@ -26,14 +26,14 @@ function setPasskeyLoginError(msg) {
 window.loginWithPasskey = async function() {
     setPasskeyLoginError("");
     if (!window.PublicKeyCredential || !navigator.credentials) {
-        setPasskeyLoginError("Current browser does not support passkeys.");
+        setPasskeyLoginError("当前浏览器不支持 Passkey。");
         return;
     }
 
     try {
         const optRes = await fetch("/auth/passkey/login/options", { method: "POST" });
         if (!optRes.ok) {
-            setPasskeyLoginError("Failed to start passkey sign-in.");
+            setPasskeyLoginError("无法发起 Passkey 登录。");
             return;
         }
         const options = await optRes.json();
@@ -75,7 +75,7 @@ window.loginWithPasskey = async function() {
             body,
         });
         if (!verifyRes.ok) {
-            setPasskeyLoginError("Passkey sign-in failed. Please try again.");
+            setPasskeyLoginError("Passkey 登录失败，请重试。");
             return;
         }
 
@@ -87,7 +87,7 @@ window.loginWithPasskey = async function() {
             return;
         }
         console.error("Passkey login failed", err);
-        setPasskeyLoginError("Passkey sign-in failed. Please try again.");
+        setPasskeyLoginError("Passkey 登录失败，请重试。");
     }
 };
 
@@ -162,7 +162,16 @@ window.registerPasskey = async function() {
             return;
         }
 
-        window.location.reload();
+        if (labelInput) labelInput.value = "";
+        if (window.htmx) {
+            await window.htmx.ajax("GET", "/account/passkey", {
+                target: "#passkey-list-items",
+                select: "#passkey-list-items",
+                swap: "outerHTML",
+            });
+        } else {
+            window.location.reload();
+        }
     } catch (err) {
         if (err && (err.name === "AbortError" || err.name === "NotAllowedError")) {
             return;

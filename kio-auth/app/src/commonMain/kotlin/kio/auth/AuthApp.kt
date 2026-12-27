@@ -26,11 +26,14 @@ suspend fun CoroutineScope.authApp(
     env: AuthEnv = loadAuthEnv(),
 ) = coroutineScope {
     val pool = createPgPool(env.db, maxConnections = 5)
+    val repo = AuthRepository(pool)
 
     launch {
         httpServer(serverSocket = internalSocket) {
-            inject(CallId { Uuid.random().toString() }, DefaultExceptionHandler) {
-                authInternalRoutes(pool)
+            context(repo) {
+                inject(CallId { Uuid.random().toString() }, DefaultExceptionHandler) {
+                    authInternalRoutes()
+                }
             }
         }
     }
@@ -40,26 +43,30 @@ suspend fun CoroutineScope.authApp(
         serverSocket = publicSocket,
         env = env,
     ) {
-        inject(CallId { Uuid.random().toString() }, DefaultExceptionHandler) {
-            val cookieSecure = DATA_SOURCE == DataSourceType.PRODUCTION
-            authPublicRoutes(
-                pool = pool,
-                env = env,
-                cookieSecure = cookieSecure,
-            )
-            passkeyAuthRoutes(
-                pool = pool,
-                env = env,
-                cookieSecure = cookieSecure,
-            )
+        context(repo) {
+            inject(
+                CallId { Uuid.random().toString() },
+                DefaultExceptionHandler,
+            ) {
+                val cookieSecure = DATA_SOURCE == DataSourceType.PRODUCTION
+                authPublicRoutes(
+                    env = env,
+                    cookieSecure = cookieSecure,
+                )
+                mailRoutes(env = env)
+                passkeyAuthRoutes(
+                    env = env,
+                    cookieSecure = cookieSecure,
+                )
 
-            staticResource(
-                remotePath = "/",
-                basePackage = "resource",
-                configHeaders = {
-                    append(HttpHeaders.CacheControl, "no-cache")
-                },
-            )
+                staticResource(
+                    remotePath = "/",
+                    basePackage = "resource",
+                    configHeaders = {
+                        append(HttpHeaders.CacheControl, "no-cache")
+                    },
+                )
+            }
         }
     }
 }

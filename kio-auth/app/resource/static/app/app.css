@@ -222,6 +222,75 @@
     justify-content: center;
 }
 
+.settings-row-link {
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    transition: background var(--transition-fast);
+}
+
+.settings-row-link:hover {
+    background: var(--bg-surface-hover);
+}
+
+.settings-row-trailing {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.settings-chevron {
+    font-size: 1.125rem;
+    line-height: 1;
+    color: var(--text-muted);
+}
+
+.settings-back-link {
+    display: inline-block;
+    margin-bottom: 12px;
+    font-size: var(--font-body-md);
+    color: var(--primary-color);
+    text-decoration: none;
+}
+
+.settings-back-link:hover {
+    text-decoration: underline;
+}
+
+.settings-form-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+    background: var(--bg-secondary);
+}
+
+.settings-form-block label {
+    font-size: var(--font-label-md);
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.settings-input-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.settings-group > .app-error {
+    margin: 0;
+}
+
+.settings-success {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-secondary);
+    font-size: var(--font-body-md);
+    color: var(--primary-color);
+}
+
 .settings-row-danger:hover {
     background: var(--danger-bg);
 }

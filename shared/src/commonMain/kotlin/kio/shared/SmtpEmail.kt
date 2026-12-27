@@ -1,8 +1,10 @@
 package kio.shared
 
 import kio.async.AsyncSource
-import kio.async.io.AsyncConnection
+import kio.async.io.buffered
+import kio.async.io.openConnection
 import kio.async.writeString
+import kio.tls.withClientTls
 import kotlinx.io.Buffer
 import kotlinx.io.IOException
 import kotlinx.io.readString
@@ -27,8 +29,6 @@ data class EmailMessage(
 
 class SmtpException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
-internal expect suspend fun openTlsConnection(host: String, port: Int): AsyncConnection
-
 /**
  * Sends an email over implicit TLS (SMTP port 465) using `AUTH PLAIN`.
  */
@@ -38,7 +38,9 @@ suspend fun sendSmtpEmail(config: SmtpConfig, message: EmailMessage) {
     requireSingleLine(message.subject, "subject")
     config.fromName?.let { requireSingleLine(it, "fromName") }
 
-    val conn = openTlsConnection(config.host, config.port)
+    val tlsConn = openConnection(config.host, config.port).withClientTls(host = config.host)
+    tlsConn.handShake()
+    val conn = tlsConn.buffered()
 
     try {
         suspend fun expect(vararg expectedCodes: Int) {

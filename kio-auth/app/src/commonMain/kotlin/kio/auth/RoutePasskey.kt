@@ -15,8 +15,7 @@ import kio.http.requestCookies
 import kio.http.respond
 import kio.http.respondText
 import kio.http.route
-import kio.postgres.conn.PgConnectionPool
-import kio.postgres.conn.useConnection
+import kio.shared.html
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -108,8 +107,8 @@ private data class AssetLinkStatement(
     )
 }
 
+context(repo: AuthRepository)
 fun Route.passkeyAuthRoutes(
-    pool: PgConnectionPool,
     env: AuthEnv,
     cookieSecure: Boolean,
 ) {
@@ -118,17 +117,17 @@ fun Route.passkeyAuthRoutes(
     }
 
     route("auth/passkey/login") {
-        post("options") { call -> call.handlePasskeyLoginOptions(pool) }
-        post("verify") { call -> call.handlePasskeyLoginVerify(pool, env, cookieSecure) }
+        post("options") { call -> call.handlePasskeyLoginOptions() }
+        post("verify") { call -> call.handlePasskeyLoginVerify(env, cookieSecure) }
     }
 
     route("auth/passkey") {
         route("register") {
-            post("options") { call -> call.handlePasskeyRegisterOptions(pool) }
-            post("verify") { call -> call.handlePasskeyRegisterVerify(pool) }
+            post("options") { call -> call.handlePasskeyRegisterOptions() }
+            post("verify") { call -> call.handlePasskeyRegisterVerify() }
         }
-        get("list") { call -> call.handlePasskeyList(pool) }
-        delete("{credentialId}") { call -> call.handlePasskeyDelete(pool) }
+        get("list") { call -> call.handlePasskeyList() }
+        delete("{credentialId}") { call -> call.handlePasskeyDelete() }
     }
 }
 
@@ -153,9 +152,10 @@ private suspend fun CallContext.handleAssetLinks() {
     )
 }
 
-private suspend fun CallContext.handlePasskeyLoginOptions(pool: PgConnectionPool) {
+context(repo: AuthRepository)
+private suspend fun CallContext.handlePasskeyLoginOptions() {
     val challenge = encodeBase64Url(Random.nextBytes(CHALLENGE_BYTES))
-    pool.useConnection { it.createPasskeyChallenge(challenge, userId = null) }
+    repo.createPasskeyChallenge(challenge, userId = null)
     val options = AuthenticationOptionsJson(
         challenge = challenge,
         rpId = WEBAUTHN_RP_ID,
@@ -167,8 +167,8 @@ private suspend fun CallContext.handlePasskeyLoginOptions(pool: PgConnectionPool
     )
 }
 
+context(repo: AuthRepository)
 private suspend fun CallContext.handlePasskeyLoginVerify(
-    pool: PgConnectionPool,
     env: AuthEnv,
     cookieSecure: Boolean,
 ) {
@@ -176,12 +176,12 @@ private suspend fun CallContext.handlePasskeyLoginVerify(
     val challenge = params["challenge"]
     val responseJson = params["responseJson"]
     if (challenge.isNullOrBlank() || responseJson.isNullOrBlank()) {
-        respondText("Invalid request body", status = HttpStatusCode.BadRequest)
+        respondText("请求参数无效。", status = HttpStatusCode.BadRequest)
         return
     }
 
-    if (!pool.useConnection { it.consumePasskeyChallenge(challenge) }) {
-        respondText("Invalid or expired challenge", status = HttpStatusCode.Unauthorized)
+    if (!repo.consumePasskeyChallenge(challenge)) {
+        respondText("验证请求无效或已过期，请重试。", status = HttpStatusCode.Unauthorized)
         return
     }
 
@@ -189,13 +189,13 @@ private suspend fun CallContext.handlePasskeyLoginVerify(
         webAuthnJson.decodeFromString<WebAuthnAuthenticationResponse>(responseJson)
     }.getOrNull()
     if (authResponse == null) {
-        respondText("Invalid authentication response", status = HttpStatusCode.BadRequest)
+        respondText("身份验证响应无效。", status = HttpStatusCode.BadRequest)
         return
     }
 
-    val stored = pool.useConnection { it.getPasskeyCredentialById(authResponse.id) }
+    val stored = repo.getPasskeyCredentialById(authResponse.id)
     if (stored == null) {
-        respondText("Unknown credential", status = HttpStatusCode.Unauthorized)
+        respondText("未找到对应的 Passkey 凭据。", status = HttpStatusCode.Unauthorized)
         return
     }
 
@@ -210,16 +210,19 @@ private suspend fun CallContext.handlePasskeyLoginVerify(
             allowedOrigins = allowedOrigins(),
         )
     }.getOrElse { e ->
-        respondText("Authentication verification failed: ${e.message}", status = HttpStatusCode.Unauthorized)
+        respondText("Passkey 验证失败：${e.message}", status = HttpStatusCode.Unauthorized)
         return
     }
 
     val updatedSignCount = maxOf(stored.signCount, newSignCount)
     val sessionId = Uuid.random().toString()
-    pool.useConnection {
-        it.touchPasskeyCredentialUsage(stored.credentialId, updatedSignCount)
-        it.createSession(stored.userId, sessionId, SESSION_TTL_SECONDS)
-    }
+    repo.completePasskeyLogin(
+        credentialId = stored.credentialId,
+        signCount = updatedSignCount,
+        userId = stored.userId,
+        sessionId = sessionId,
+        ttlSeconds = SESSION_TTL_SECONDS,
+    )
 
     respond(
         HttpStatusCode.OK,
@@ -229,20 +232,18 @@ private suspend fun CallContext.handlePasskeyLoginVerify(
     )
 }
 
-private suspend fun CallContext.handlePasskeyRegisterOptions(pool: PgConnectionPool) {
-    val authUser = requireSessionUser(pool) ?: return
-    val user = pool.useConnection { it.findUserById(authUser.userId) }
+context(repo: AuthRepository)
+private suspend fun CallContext.handlePasskeyRegisterOptions() {
+    val authUser = requireSessionUser() ?: return
+    val user = repo.findUserById(authUser.userId)
     if (user == null) {
         respond(HttpStatusCode.Unauthorized)
         return
     }
 
     val challenge = encodeBase64Url(Random.nextBytes(CHALLENGE_BYTES))
-    val existingCredentials = pool.useConnection {
-        it.createPasskeyChallenge(challenge, userId = user.id)
-        it.getPasskeyCredentialsByUserId(user.id).map { cred ->
-            RegistrationOptionsJson.ExcludeCredential(type = "public-key", id = cred.credentialId)
-        }
+    val existingCredentials = repo.startPasskeyRegistration(user.id, challenge).map { cred ->
+        RegistrationOptionsJson.ExcludeCredential(type = "public-key", id = cred.credentialId)
     }
 
     val options = RegistrationOptionsJson(
@@ -263,19 +264,20 @@ private suspend fun CallContext.handlePasskeyRegisterOptions(pool: PgConnectionP
     )
 }
 
-private suspend fun CallContext.handlePasskeyRegisterVerify(pool: PgConnectionPool) {
-    val authUser = requireSessionUser(pool) ?: return
+context(repo: AuthRepository)
+private suspend fun CallContext.handlePasskeyRegisterVerify() {
+    val authUser = requireSessionUser() ?: return
     val params = receiveFormParameters()
     val challenge = params["challenge"]
     val responseJson = params["responseJson"]
     val label = params["label"]?.trim().orEmpty().take(64)
     if (challenge.isNullOrBlank() || responseJson.isNullOrBlank()) {
-        respondText("Invalid request body", status = HttpStatusCode.BadRequest)
+        respondText("请求参数无效。", status = HttpStatusCode.BadRequest)
         return
     }
 
-    if (!pool.useConnection { it.consumePasskeyChallenge(challenge, expectedUserId = authUser.userId) }) {
-        respondText("Invalid or expired challenge", status = HttpStatusCode.BadRequest)
+    if (!repo.consumePasskeyChallenge(challenge, expectedUserId = authUser.userId)) {
+        respondText("验证请求无效或已过期，请重试。", status = HttpStatusCode.BadRequest)
         return
     }
 
@@ -287,26 +289,25 @@ private suspend fun CallContext.handlePasskeyRegisterVerify(pool: PgConnectionPo
             allowedOrigins = allowedOrigins(),
         )
     }.getOrElse { e ->
-        respondText("Registration verification failed: ${e.message}", status = HttpStatusCode.BadRequest)
+        respondText("Passkey 注册验证失败：${e.message}", status = HttpStatusCode.BadRequest)
         return
     }
 
-    pool.useConnection {
-        it.upsertPasskeyCredential(
-            credentialId = verified.credentialId,
-            userId = authUser.userId,
-            publicKeyX = verified.publicKeyXHex,
-            publicKeyY = verified.publicKeyYHex,
-            signCount = verified.signCount,
-            label = label,
-        )
-    }
+    repo.upsertPasskeyCredential(
+        credentialId = verified.credentialId,
+        userId = authUser.userId,
+        publicKeyX = verified.publicKeyXHex,
+        publicKeyY = verified.publicKeyYHex,
+        signCount = verified.signCount,
+        label = label,
+    )
     respond(HttpStatusCode.OK)
 }
 
-private suspend fun CallContext.handlePasskeyList(pool: PgConnectionPool) {
-    val authUser = requireSessionUser(pool) ?: return
-    val items = pool.useConnection { it.getPasskeyCredentialsByUserId(authUser.userId) }.map {
+context(repo: AuthRepository)
+private suspend fun CallContext.handlePasskeyList() {
+    val authUser = requireSessionUser() ?: return
+    val items = repo.getPasskeyCredentialsByUserId(authUser.userId).map {
         PasskeyItem(
             credentialId = it.credentialId,
             label = it.label,
@@ -321,28 +322,35 @@ private suspend fun CallContext.handlePasskeyList(pool: PgConnectionPool) {
     )
 }
 
-private suspend fun CallContext.handlePasskeyDelete(pool: PgConnectionPool) {
-    val authUser = requireSessionUser(pool) ?: return
+context(repo: AuthRepository)
+private suspend fun CallContext.handlePasskeyDelete() {
+    val authUser = requireSessionUser() ?: return
     val credentialId = requestParameters["credentialId"]
     if (credentialId.isNullOrBlank()) {
         respond(HttpStatusCode.BadRequest)
         return
     }
-    val deleted = pool.useConnection { it.deletePasskeyCredential(credentialId, authUser.userId) }
-    if (deleted) {
-        respond(HttpStatusCode.OK)
-    } else {
+    val deleted = repo.deletePasskeyCredential(credentialId, authUser.userId)
+    if (!deleted) {
         respond(HttpStatusCode.NotFound)
+        return
     }
+    val passkeys = repo.getPasskeyCredentialsByUserId(authUser.userId)
+    respondText(
+        text = html { passkeyListItems(passkeys) },
+        contentType = ContentType.Text.Html,
+        status = HttpStatusCode.OK,
+    )
 }
 
-private suspend fun CallContext.requireSessionUser(pool: PgConnectionPool): AuthUser? {
+context(repo: AuthRepository)
+private suspend fun CallContext.requireSessionUser(): AuthUser? {
     val sessionId = requestCookies()["session"]
     if (sessionId.isNullOrBlank()) {
         respond(HttpStatusCode.Unauthorized)
         return null
     }
-    val user = pool.useConnection { it.findActiveUserBySessionId(sessionId) }
+    val user = repo.findActiveUserBySessionId(sessionId)
     if (user == null) {
         respond(HttpStatusCode.Unauthorized)
         return null
