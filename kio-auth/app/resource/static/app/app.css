@@ -16,6 +16,18 @@
     text-align: center;
 }
 
+.auth-link-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    text-decoration: none;
+}
+
+.auth-link-button + .auth-link-button {
+    margin-top: 10px;
+}
+
 .auth-card label {
     display: block;
     margin: 16px 0 8px;

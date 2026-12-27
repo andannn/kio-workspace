@@ -9,6 +9,7 @@ fun AuthRepository(pgPool: PgConnectionPool): AuthRepository = AuthRepositoryImp
 interface AuthRepository {
     suspend fun createUser(username: String, passwordHash: String, nickname: String = username): AuthUserRow?
     suspend fun findUserByUsername(username: String): AuthUserRow?
+    suspend fun findUserByVerifiedEmail(email: String): AuthUserRow?
     suspend fun findUserById(userId: Long): AuthUserRow?
     suspend fun createSession(userId: Long, sessionId: String, ttlSeconds: Long)
     suspend fun findActiveUserBySessionId(sessionId: String): AuthUser?
@@ -18,6 +19,7 @@ interface AuthRepository {
     suspend fun hasRecentEmailVerification(userId: Long, cooldownSeconds: Long = 60): Boolean
     suspend fun createEmailVerification(userId: Long, email: String, code: String)
     suspend fun verifyAndBindEmail(userId: Long, email: String, code: String): Boolean
+    suspend fun verifyEmailLoginCode(userId: Long, email: String, code: String): Boolean
 
     suspend fun createPasskeyChallenge(challenge: String, userId: Long?)
     suspend fun consumePasskeyChallenge(challenge: String, expectedUserId: Long? = null): Boolean
@@ -51,6 +53,9 @@ private class AuthRepositoryImpl(
     override suspend fun findUserByUsername(username: String): AuthUserRow? =
         pgPool.useConnection { it.findUserByUsername(username) }
 
+    override suspend fun findUserByVerifiedEmail(email: String): AuthUserRow? =
+        pgPool.useConnection { it.findUserByVerifiedEmail(email) }
+
     override suspend fun findUserById(userId: Long): AuthUserRow? =
         pgPool.useConnection { it.findUserById(userId) }
 
@@ -77,6 +82,9 @@ private class AuthRepositoryImpl(
 
     override suspend fun verifyAndBindEmail(userId: Long, email: String, code: String): Boolean =
         pgPool.useConnection { it.verifyAndBindEmail(userId, email, code) }
+
+    override suspend fun verifyEmailLoginCode(userId: Long, email: String, code: String): Boolean =
+        pgPool.useConnection { it.verifyEmailLoginCode(userId, email, code) }
 
     override suspend fun createPasskeyChallenge(challenge: String, userId: Long?) {
         pgPool.useConnection { it.createPasskeyChallenge(challenge, userId) }

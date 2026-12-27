@@ -31,7 +31,7 @@ window.loginWithPasskey = async function() {
     }
 
     try {
-        const optRes = await fetch("/auth/passkey/login/options", { method: "POST" });
+        const optRes = await fetch("/login/passkey/options", { method: "POST" });
         if (!optRes.ok) {
             setPasskeyLoginError("无法发起 Passkey 登录。");
             return;
@@ -69,7 +69,7 @@ window.loginWithPasskey = async function() {
             challenge: options.challenge,
             responseJson: JSON.stringify(payload),
         });
-        const verifyRes = await fetch("/auth/passkey/login/verify", {
+        const verifyRes = await fetch("/login/passkey/verify", {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
             body,
@@ -108,7 +108,7 @@ window.registerPasskey = async function() {
     if (addBtn) addBtn.disabled = true;
 
     try {
-        const optRes = await fetch("/auth/passkey/register/options", { method: "POST" });
+        const optRes = await fetch("/account/passkey/register/options", { method: "POST" });
         if (!optRes.ok) {
             setPasskeyManageError("无法获取 Passkey 注册参数。");
             return;
@@ -151,7 +151,7 @@ window.registerPasskey = async function() {
             responseJson: JSON.stringify(payload),
             label,
         });
-        const verifyRes = await fetch("/auth/passkey/register/verify", {
+        const verifyRes = await fetch("/account/passkey/register/verify", {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
             body,

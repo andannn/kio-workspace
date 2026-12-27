@@ -3,10 +3,13 @@ package kio.auth
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import kio.auth.internal.encodeBase64Url
+import kio.auth.internal.isValidEmail
+import kio.auth.internal.requirePageUser
+import kio.auth.internal.verifyRegistrationResponse
 import kio.auth.sdk.AuthUser
 import kio.http.CallContext
 import kio.http.Route
-import kio.http.appendCookie
 import kio.http.delete
 import kio.http.get
 import kio.http.post
@@ -16,30 +19,12 @@ import kio.http.respond
 import kio.http.respondText
 import kio.http.route
 import kio.shared.html
-import kotlinx.serialization.SerialName
+import kotlinx.html.TagConsumer
+import kotlinx.html.id
+import kotlinx.html.p
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.random.Random
-import kotlin.uuid.Uuid
-
-private const val CHALLENGE_BYTES = 32
-private const val WEBAUTHN_RP_ID = "kauth.andannn.duckdns.org"
-
-private data class AndroidApp(
-    val packageName: String,
-    val sha256CertFingerprints: List<String>,
-)
-
-private val ANDROID_APPS = listOf(
-    AndroidApp(
-        packageName = "me.andannn.kio.chat",
-        sha256CertFingerprints = listOf(
-            "DE:CC:3A:18:27:FE:F4:5F:F2:97:8A:30:17:22:12:DF:31:A3:E8:E4:34:92:A1:D5:1E:F9:03:2B:0B:A8:43:4F",
-        ),
-    ),
-)
-
-private val passkeyOptionsJson = Json { encodeDefaults = true }
 
 @Serializable
 private data class PasskeyItem(
@@ -83,153 +68,45 @@ private data class RegistrationOptionsJson(
     data class UserEntity(val id: String, val name: String, val displayName: String)
 }
 
-@Serializable
-private data class AuthenticationOptionsJson(
-    val challenge: String,
-    val rpId: String,
-    val timeout: Long = 60000,
-    val userVerification: String = "preferred",
-    val allowCredentials: List<RegistrationOptionsJson.ExcludeCredential> = emptyList(),
-)
-
-@Serializable
-private data class AssetLinkStatement(
-    val relation: List<String>,
-    val target: AssetLinkTarget,
-) {
-    @Serializable
-    data class AssetLinkTarget(
-        val namespace: String,
-        @SerialName("package_name")
-        val packageName: String,
-        @SerialName("sha256_cert_fingerprints")
-        val sha256CertFingerprints: List<String>,
-    )
-}
-
 context(repo: AuthRepository)
-fun Route.passkeyAuthRoutes(
-    env: AuthEnv,
-    cookieSecure: Boolean,
-) {
-    get("/.well-known/assetlinks.json") { call ->
-        call.handleAssetLinks()
-    }
-
-    route("auth/passkey/login") {
-        post("options") { call -> call.handlePasskeyLoginOptions() }
-        post("verify") { call -> call.handlePasskeyLoginVerify(env, cookieSecure) }
-    }
-
-    route("auth/passkey") {
-        route("register") {
-            post("options") { call -> call.handlePasskeyRegisterOptions() }
-            post("verify") { call -> call.handlePasskeyRegisterVerify() }
+fun Route.accountRoutes(emailSender: EmailVerificationSender) {
+    route("/account") {
+        get { call -> call.handleAccountPage() }
+        route("passkey") {
+            get { call -> call.handlePasskeyPage() }
+            route("register") {
+                post("options") { call -> call.handlePasskeyRegisterOptions() }
+                post("verify") { call -> call.handlePasskeyRegisterVerify() }
+            }
+            get("list") { call -> call.handlePasskeyList() }
+            delete("{credentialId}") { call -> call.handlePasskeyDelete() }
         }
-        get("list") { call -> call.handlePasskeyList() }
-        delete("{credentialId}") { call -> call.handlePasskeyDelete() }
+        route("email") {
+            get { call -> call.handleEmailPage() }
+            post("send") { call -> call.handleSendEmailCode(emailSender) }
+            post("verify") { call -> call.handleVerifyEmailCode() }
+        }
     }
 }
 
-private suspend fun CallContext.handleAssetLinks() {
-    val statements = ANDROID_APPS.map { app ->
-        AssetLinkStatement(
-            relation = listOf(
-                "delegate_permission/common.handle_all_urls",
-                "delegate_permission/common.get_login_creds",
-            ),
-            target = AssetLinkStatement.AssetLinkTarget(
-                namespace = "android_app",
-                packageName = app.packageName,
-                sha256CertFingerprints = app.sha256CertFingerprints,
-            ),
-        )
-    }
-    respondText(
-        Json.encodeToString(statements),
-        contentType = ContentType.Application.Json,
-        configHeaders = { append(HttpHeaders.CacheControl, "public, max-age=3600") },
+context(repo: AuthRepository)
+private suspend fun CallContext.handleAccountPage() {
+    val user = requirePageUser("/account") ?: return
+    val userRow = repo.findUserById(user.userId)
+    val passkeys = repo.getPasskeyCredentialsByUserId(user.userId)
+    authAccountPage(
+        user = user,
+        passkeys = passkeys,
+        email = userRow?.email,
+        emailVerified = userRow?.emailVerified ?: false,
     )
 }
 
 context(repo: AuthRepository)
-private suspend fun CallContext.handlePasskeyLoginOptions() {
-    val challenge = encodeBase64Url(Random.nextBytes(CHALLENGE_BYTES))
-    repo.createPasskeyChallenge(challenge, userId = null)
-    val options = AuthenticationOptionsJson(
-        challenge = challenge,
-        rpId = WEBAUTHN_RP_ID,
-    )
-    respondText(
-        passkeyOptionsJson.encodeToString(options),
-        contentType = ContentType.Application.Json,
-        configHeaders = { append(HttpHeaders.CacheControl, "no-store") },
-    )
-}
-
-context(repo: AuthRepository)
-private suspend fun CallContext.handlePasskeyLoginVerify(
-    env: AuthEnv,
-    cookieSecure: Boolean,
-) {
-    val params = receiveFormParameters()
-    val challenge = params["challenge"]
-    val responseJson = params["responseJson"]
-    if (challenge.isNullOrBlank() || responseJson.isNullOrBlank()) {
-        respondText("请求参数无效。", status = HttpStatusCode.BadRequest)
-        return
-    }
-
-    if (!repo.consumePasskeyChallenge(challenge)) {
-        respondText("验证请求无效或已过期，请重试。", status = HttpStatusCode.Unauthorized)
-        return
-    }
-
-    val authResponse = runCatching {
-        webAuthnJson.decodeFromString<WebAuthnAuthenticationResponse>(responseJson)
-    }.getOrNull()
-    if (authResponse == null) {
-        respondText("身份验证响应无效。", status = HttpStatusCode.BadRequest)
-        return
-    }
-
-    val stored = repo.getPasskeyCredentialById(authResponse.id)
-    if (stored == null) {
-        respondText("未找到对应的 Passkey 凭据。", status = HttpStatusCode.Unauthorized)
-        return
-    }
-
-    val newSignCount = runCatching {
-        verifyAuthenticationResponse(
-            authResponse = authResponse,
-            expectedChallenge = challenge,
-            expectedRpId = WEBAUTHN_RP_ID,
-            publicKeyXHex = stored.publicKeyX,
-            publicKeyYHex = stored.publicKeyY,
-            previousSignCount = stored.signCount,
-            allowedOrigins = allowedOrigins(),
-        )
-    }.getOrElse { e ->
-        respondText("Passkey 验证失败：${e.message}", status = HttpStatusCode.Unauthorized)
-        return
-    }
-
-    val updatedSignCount = maxOf(stored.signCount, newSignCount)
-    val sessionId = Uuid.random().toString()
-    repo.completePasskeyLogin(
-        credentialId = stored.credentialId,
-        signCount = updatedSignCount,
-        userId = stored.userId,
-        sessionId = sessionId,
-        ttlSeconds = SESSION_TTL_SECONDS,
-    )
-
-    respond(
-        HttpStatusCode.OK,
-        configHeaders = {
-            appendCookie(sessionCookie(sessionId, env.cookieDomain, cookieSecure, maxAge = SESSION_TTL_SECONDS.toInt()))
-        },
-    )
+private suspend fun CallContext.handlePasskeyPage() {
+    val user = requirePageUser("/account/passkey") ?: return
+    val passkeys = repo.getPasskeyCredentialsByUserId(user.userId)
+    authPasskeyPage(passkeys)
 }
 
 context(repo: AuthRepository)
@@ -358,15 +235,108 @@ private suspend fun CallContext.requireSessionUser(): AuthUser? {
     return user
 }
 
-private fun allowedOrigins(): Set<String> = buildSet {
-    add("https://$WEBAUTHN_RP_ID")
-    for (app in ANDROID_APPS) {
-        for (fp in app.sha256CertFingerprints) {
-            val hex = fp.replace(":", "")
-            if (hex.length == 64) {
-                val b64 = encodeBase64Url(hex.hexToByteArray())
-                add("android:apk-key-hash:$b64")
-            }
+context(repo: AuthRepository)
+private suspend fun CallContext.handleEmailPage() {
+    val user = requirePageUser("/account/email") ?: return
+    val userRow = repo.findUserById(user.userId)
+    authEmailPage(
+        email = userRow?.email,
+        emailVerified = userRow?.emailVerified ?: false,
+    )
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handleSendEmailCode(emailSender: EmailVerificationSender) {
+    val user = requirePageUser("/account/email") ?: return
+
+    val params = receiveFormParameters()
+    val email = params["email"]?.trim().orEmpty()
+    if (!isValidEmail(email)) {
+        respondEmailVerifyError("请输入有效的邮箱地址。")
+        return
+    }
+
+    val userRow = repo.findUserById(user.userId)
+    if (userRow != null && userRow.emailVerified && userRow.email.equals(email, ignoreCase = true)) {
+        respondEmailVerifyError("该邮箱已完成认证，无需重复绑定。")
+        return
+    }
+
+    if (repo.isEmailBoundByOtherUser(email, excludeUserId = user.userId)) {
+        respondEmailVerifyError("该邮箱已被其他账号绑定。")
+        return
+    }
+
+    if (repo.hasRecentEmailVerification(user.userId)) {
+        respondEmailVerifyError("发送过于频繁，请 60 秒后再试。")
+        return
+    }
+
+    when (val result = emailSender.sendVerificationCode(user.userId, email)) {
+        SendVerificationCodeResult.Success -> respondEmailCodeSent(
+            success = "验证码已发送至 $email，请查收邮箱。",
+            email = email,
+        )
+
+        is SendVerificationCodeResult.Error -> respondEmailVerifyError("发送失败：${result.message}")
+    }
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handleVerifyEmailCode() {
+    val user = requirePageUser("/account/email") ?: return
+
+    val params = receiveFormParameters()
+    val email = params["email"]?.trim().orEmpty()
+    val code = params["code"]?.trim().orEmpty()
+    if (!isValidEmail(email)) {
+        respondEmailVerifyError("请输入有效的邮箱地址。")
+        return
+    }
+    if (code.length != 6 || !code.all { it.isDigit() }) {
+        respondEmailVerifyError("请输入 6 位数字验证码。")
+        return
+    }
+
+    if (repo.isEmailBoundByOtherUser(email, excludeUserId = user.userId)) {
+        respondEmailVerifyError("该邮箱已被其他账号绑定。")
+        return
+    }
+
+    val verified = repo.verifyAndBindEmail(user.userId, email, code)
+    if (!verified) {
+        respondEmailVerifyError("验证码错误或已过期，请重新获取。")
+        return
+    }
+
+    respond(
+        HttpStatusCode.OK,
+        configHeaders = { append("HX-Redirect", "/account") },
+    )
+}
+
+private suspend fun CallContext.respondEmailVerifyError(error: String) {
+    respondEmailVerifyHtml {
+        p(classes = "app-error") {
+            id = "email-verify-area"
+            +error
         }
     }
+}
+
+private suspend fun CallContext.respondEmailCodeSent(success: String, email: String) {
+    respondEmailVerifyHtml {
+        p(classes = "app-error") {
+            id = "email-verify-area"
+        }
+        emailCodeVerifyForm(email = email, hint = success)
+    }
+}
+
+private suspend fun CallContext.respondEmailVerifyHtml(block: TagConsumer<*>.() -> Unit) {
+    respondText(
+        text = html(block),
+        contentType = ContentType.Text.Html,
+        status = HttpStatusCode.OK,
+    )
 }

@@ -1,15 +1,20 @@
 package kio.auth
 
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import kio.async.io.ServerSocket
+import kio.auth.internal.findSessionUser
 import kio.shared.CURRENT_DATA_SOURCE
 import kio.shared.DataSourceType
 import kio.shared.createPgPool
 import kio.shared.httpServer
 import kio.http.AsyncLoggingBackEnd
+import kio.http.CallContext
 import kio.http.CallId
 import kio.http.DefaultExceptionHandler
 import kio.http.Route
+import kio.http.get
+import kio.http.respond
 import kio.http.staticResource
 import kio.tls.pem
 import kio.tls.withServerTls
@@ -50,15 +55,22 @@ suspend fun CoroutineScope.authApp(
                 DefaultExceptionHandler,
             ) {
                 val cookieSecure = DATA_SOURCE == DataSourceType.PRODUCTION
-                authPublicRoutes(
+                get("/") { call -> call.handleRoot() }
+                logoutRoutes(
                     env = env,
                     cookieSecure = cookieSecure,
                 )
-                mailRoutes(emailSender = emailSender)
-                passkeyAuthRoutes(
+                loginRoutes(
+                    env = env,
+                    emailSender = emailSender,
+                    cookieSecure = cookieSecure,
+                )
+                registerRoutes(
                     env = env,
                     cookieSecure = cookieSecure,
                 )
+                accountRoutes(emailSender = emailSender)
+                assetlinksRoutes()
 
                 staticResource(
                     remotePath = "/",
@@ -101,4 +113,11 @@ private suspend fun CoroutineScope.setupServer(
             }
         }
     }
+}
+
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handleRoot() {
+    val target = if (findSessionUser() != null) "/account" else "/login"
+    respond(HttpStatusCode.Found, configHeaders = { append("Location", target) })
 }

@@ -95,6 +95,20 @@ suspend fun PgConnection.findUserByUsername(username: String): AuthUserRow? {
     }.firstOrNull()
 }
 
+suspend fun PgConnection.findUserByVerifiedEmail(email: String): AuthUserRow? {
+    return query<AuthUserRow>(
+        """
+        SELECT id, username, nickname, password_hash, status, email, email_verified
+        FROM users
+        WHERE LOWER(email) = LOWER($1)
+          AND email_verified = TRUE
+        LIMIT 1
+        """.trimIndent()
+    ) {
+        param(email, PostgresTextSerializer)
+    }.firstOrNull()
+}
+
 suspend fun PgConnection.createSession(userId: Long, sessionId: String, ttlSeconds: Long) {
     val ret = exec(
         """
@@ -245,6 +259,27 @@ suspend fun PgConnection.verifyAndBindEmail(userId: Long, email: String, code: S
         param(email, PostgresTextSerializer)
     }
     return true
+}
+
+suspend fun PgConnection.verifyEmailLoginCode(userId: Long, email: String, code: String): Boolean {
+    @Serializable
+    class VerifiedRow(@SerialName("id") val id: PgInt8)
+
+    val consumed = query<VerifiedRow>(
+        """
+        DELETE FROM email_verifications
+        WHERE user_id = $1
+          AND LOWER(email) = LOWER($2)
+          AND code = $3
+          AND expires_at > NOW()
+        RETURNING id
+        """.trimIndent()
+    ) {
+        param(userId, PostgresInt8Serializer)
+        param(email, PostgresTextSerializer)
+        param(code, PostgresTextSerializer)
+    }.firstOrNull()
+    return consumed != null
 }
 
 suspend fun PgConnection.upsertPasskeyCredential(
