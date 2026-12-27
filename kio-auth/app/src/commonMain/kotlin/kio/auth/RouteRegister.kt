@@ -14,6 +14,7 @@ import kio.http.receiveFormParameters
 import kio.http.respond
 import kio.http.respondText
 import kio.http.route
+import kio.shared.hashPassword
 import kio.shared.html
 import kotlinx.html.id
 import kotlinx.html.p

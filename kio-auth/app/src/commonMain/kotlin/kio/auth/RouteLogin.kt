@@ -21,6 +21,7 @@ import kio.http.receiveFormParameters
 import kio.http.respond
 import kio.http.respondText
 import kio.http.route
+import kio.shared.hashPassword
 import kio.shared.html
 import kotlinx.html.id
 import kotlinx.html.p
@@ -68,7 +69,10 @@ fun Route.loginRoutes(
 }
 
 private suspend fun CallContext.handleLoginPage() {
-    authLoginPage(redirect = requestParameters["redirect"])
+    authLoginPage(
+        redirect = requestParameters["redirect"],
+        resetSuccess = requestParameters["reset"] == "1",
+    )
 }
 
 private suspend fun CallContext.handleEmailLoginPage() {
@@ -128,8 +132,12 @@ private suspend fun CallContext.handleEmailLoginSend(emailSender: EmailVerificat
         return
     }
 
-    if (repo.hasRecentEmailVerification(user.id)) {
-        respondLoginError(HttpStatusCode.TooManyRequests, "发送过于频繁，请 60 秒后再试。")
+    val cooldownSeconds = emailSender.cooldownSeconds()
+    if (cooldownSeconds > 0 && repo.hasRecentEmailVerification(user.id, cooldownSeconds = cooldownSeconds)) {
+        respondLoginError(
+            HttpStatusCode.TooManyRequests,
+            "发送过于频繁，请 $cooldownSeconds 秒后再试。",
+        )
         return
     }
 

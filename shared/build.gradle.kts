@@ -18,6 +18,7 @@ kotlin {
                 api(libs.kio.postgres.connection)
                 api(libs.kio.io)
                 api(libs.kotlinx.serialization.json)
+                implementation(libs.hash.sha2)
             }
         }
         commonTest.dependencies {

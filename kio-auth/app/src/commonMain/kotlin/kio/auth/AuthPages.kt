@@ -17,6 +17,7 @@ import kotlinx.html.*
 
 suspend fun CallContext.authLoginPage(
     redirect: String? = null,
+    resetSuccess: Boolean = false,
 ) {
     respondHtml(status = HttpStatusCode.OK) {
         authHead("登录 - Kio Auth")
@@ -24,6 +25,12 @@ suspend fun CallContext.authLoginPage(
             main(classes = "app-card auth-card") {
                 h1 { +"登录" }
                 p(classes = "subtitle") { +"使用你的 Kio 账号登录" }
+
+                if (resetSuccess) {
+                    p(classes = "settings-success") {
+                        +"密码重置成功，请使用新密码登录。"
+                    }
+                }
 
                 p(classes = "app-error") {
                     id = "auth-error"
@@ -62,6 +69,15 @@ suspend fun CallContext.authLoginPage(
                         placeholder = "请输入密码"
                         autoComplete = "current-password"
                         required = true
+                    }
+
+                    val resetPasswordHref = if (redirect.isNullOrBlank()) {
+                        "/password/reset"
+                    } else {
+                        "/password/reset?redirect=${redirect.encodeURLParameter()}"
+                    }
+                    div(classes = "auth-forgot-row") {
+                        a(href = resetPasswordHref) { +"忘记密码？" }
                     }
 
                     primaryButton(label = "登录", type = ButtonType.submit, extraClasses = "auth-submit")
@@ -237,6 +253,125 @@ fun TagConsumer<*>.emailLoginVerifyForm(
     }
 }
 
+suspend fun CallContext.authPasswordResetPage(
+    redirect: String? = null,
+) {
+    respondHtml(status = HttpStatusCode.OK) {
+        authHead("重置密码 - Kio Auth")
+        body(classes = "app-center-page") {
+            main(classes = "app-card auth-card") {
+                h1 { +"重置密码" }
+                p(classes = "subtitle") { +"仅支持已绑定并认证的邮箱接收验证码" }
+
+                p(classes = "app-error") {
+                    id = "auth-error"
+                }
+
+                div {
+                    id = "password-reset-form"
+                    form(action = "/password/reset/send", method = FormMethod.post) {
+                        attributes["novalidate"] = ""
+                        hxPost = "/password/reset/send"
+                        hxTarget = "#auth-error"
+                        hxSwap = "outerHTML"
+                        attributes["hx-disabled-elt"] = "find button"
+                        if (!redirect.isNullOrBlank()) {
+                            input(type = InputType.hidden, name = "redirect") {
+                                value = redirect
+                            }
+                        }
+
+                        label {
+                            htmlFor = "reset-email"
+                            +"邮箱地址"
+                        }
+                        input(type = InputType.email, name = "email", classes = "app-input") {
+                            id = "reset-email"
+                            placeholder = "name@example.com"
+                            autoComplete = "email"
+                            autoFocus = true
+                            required = true
+                        }
+
+                        primaryButton(label = "发送验证码", type = ButtonType.submit, extraClasses = "auth-submit")
+                    }
+                }
+
+                val loginHref = if (redirect.isNullOrBlank()) {
+                    "/login"
+                } else {
+                    "/login?redirect=${redirect.encodeURLParameter()}"
+                }
+                p(classes = "footer") {
+                    a(href = loginHref) { +"← 返回密码登录" }
+                }
+            }
+        }
+    }
+}
+
+fun TagConsumer<*>.passwordResetConfirmForm(
+    email: String,
+    hint: String,
+    redirect: String? = null,
+) {
+    div {
+        id = "password-reset-form"
+        attributes["hx-swap-oob"] = "true"
+        form(action = "/password/reset/confirm", method = FormMethod.post) {
+            attributes["novalidate"] = ""
+            hxPost = "/password/reset/confirm"
+            hxTarget = "#auth-error"
+            hxSwap = "outerHTML"
+            attributes["hx-disabled-elt"] = "find button"
+            input(type = InputType.hidden, name = "email") {
+                value = email
+            }
+            if (!redirect.isNullOrBlank()) {
+                input(type = InputType.hidden, name = "redirect") {
+                    value = redirect
+                }
+            }
+            p(classes = "settings-success") {
+                +hint
+            }
+            label {
+                htmlFor = "reset-code"
+                +"验证码"
+            }
+            input(type = InputType.text, name = "code", classes = "app-input") {
+                id = "reset-code"
+                placeholder = "请输入 6 位验证码"
+                maxLength = "6"
+                autoComplete = "one-time-code"
+                autoFocus = true
+                required = true
+            }
+            label {
+                htmlFor = "reset-new-password"
+                +"新密码"
+            }
+            input(type = InputType.password, name = "newPassword", classes = "app-input") {
+                id = "reset-new-password"
+                placeholder = "请设置新密码"
+                autoComplete = "new-password"
+                required = true
+            }
+            label {
+                htmlFor = "reset-confirm-password"
+                +"确认新密码"
+            }
+            input(type = InputType.password, name = "confirmPassword", classes = "app-input") {
+                id = "reset-confirm-password"
+                placeholder = "请再次输入新密码"
+                autoComplete = "new-password"
+                required = true
+            }
+            primaryButton(label = "重置密码", type = ButtonType.submit, extraClasses = "auth-submit")
+        }
+    }
+}
+
 suspend fun CallContext.authRegisterPage(
     redirect: String? = null,
 ) {
@@ -328,6 +463,7 @@ suspend fun CallContext.authAccountPage(
     passkeys: List<PasskeyCredentialEntity>,
     email: String? = null,
     emailVerified: Boolean = false,
+    passwordUpdated: Boolean = false,
 ) {
     respondHtml(status = HttpStatusCode.OK) {
         authHead("账号管理 - Kio Auth")
@@ -336,6 +472,12 @@ suspend fun CallContext.authAccountPage(
                 header(classes = "settings-header") {
                     h1 { +"账号管理" }
                     p(classes = "settings-subtitle") { +"管理你的 Kio 账号" }
+                }
+
+                if (passwordUpdated) {
+                    p(classes = "settings-success") {
+                        +"密码已更新，其他设备登录已失效。"
+                    }
                 }
 
                 section(classes = "settings-group") {
@@ -373,6 +515,18 @@ suspend fun CallContext.authAccountPage(
                                 }
                             }
                         }
+                        a(href = "/account/password", classes = "settings-row settings-row-link") {
+                            div(classes = "settings-row-content") {
+                                span(classes = "settings-row-title") { +"密码" }
+                            }
+                            div(classes = "settings-row-trailing") {
+                                span(classes = "settings-row-value") { +"修改密码" }
+                                span(classes = "settings-chevron") {
+                                    attributes["aria-hidden"] = "true"
+                                    +"›"
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -397,6 +551,18 @@ suspend fun CallContext.authAccountPage(
                                 }
                             }
                         }
+                        a(href = "/account/password", classes = "settings-row settings-row-link") {
+                            div(classes = "settings-row-content") {
+                                span(classes = "settings-row-title") { +"密码" }
+                            }
+                            div(classes = "settings-row-trailing") {
+                                span(classes = "settings-row-value") { +"修改密码" }
+                                span(classes = "settings-chevron") {
+                                    attributes["aria-hidden"] = "true"
+                                    +"›"
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -406,6 +572,80 @@ suspend fun CallContext.authAccountPage(
                             button(type = ButtonType.submit, classes = "settings-row settings-row-button settings-row-danger") {
                                 +"退出登录"
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+suspend fun CallContext.authAccountPasswordPage(
+    emailVerified: Boolean = false,
+) {
+    respondHtml(status = HttpStatusCode.OK) {
+        authHead("修改密码 - Kio Auth")
+        body(classes = "settings-page") {
+            main(classes = "settings-container") {
+                header(classes = "settings-header") {
+                    a(href = "/account", classes = "settings-back-link") { +"← 返回账号管理" }
+                    h1 { +"修改密码" }
+                    p(classes = "settings-subtitle") { +"更新你的登录密码，修改后其他设备将需要重新登录" }
+                }
+
+                section(classes = "settings-group") {
+                    div(classes = "settings-list") {
+                        form(action = "/account/password", method = FormMethod.post, classes = "settings-form-block") {
+                            attributes["novalidate"] = ""
+                            hxPost = "/account/password"
+                            hxTarget = "#password-error"
+                            hxSwap = "outerHTML"
+                            attributes["hx-disabled-elt"] = "find button"
+
+                            label {
+                                htmlFor = "current-password"
+                                +"当前密码"
+                            }
+                            input(type = InputType.password, name = "currentPassword", classes = "app-input") {
+                                id = "current-password"
+                                placeholder = "请输入当前密码"
+                                autoComplete = "current-password"
+                                autoFocus = true
+                                required = true
+                            }
+
+                            label {
+                                htmlFor = "new-password"
+                                +"新密码"
+                            }
+                            input(type = InputType.password, name = "newPassword", classes = "app-input") {
+                                id = "new-password"
+                                placeholder = "请设置新密码"
+                                autoComplete = "new-password"
+                                required = true
+                            }
+
+                            label {
+                                htmlFor = "confirm-password"
+                                +"确认新密码"
+                            }
+                            input(type = InputType.password, name = "confirmPassword", classes = "app-input") {
+                                id = "confirm-password"
+                                placeholder = "请再次输入新密码"
+                                autoComplete = "new-password"
+                                required = true
+                            }
+
+                            primaryButton(label = "保存新密码", type = ButtonType.submit, extraClasses = "auth-submit")
+                        }
+                    }
+                    p(classes = "app-error") {
+                        id = "password-error"
+                    }
+                    if (emailVerified) {
+                        p(classes = "settings-row-desc") {
+                            +"忘记当前密码？"
+                            a(href = "/password/reset") { +"通过已认证邮箱重置" }
                         }
                     }
                 }

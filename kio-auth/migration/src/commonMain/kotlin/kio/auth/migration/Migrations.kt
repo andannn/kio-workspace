@@ -93,8 +93,22 @@ ON email_verifications(expires_at);
     """.trimIndent()
 )
 
+val migration_4 = Migration(
+    version = 4,
+    name = "add_email_verification_purpose_and_attempts",
+    sql = """
+ALTER TABLE email_verifications
+    ADD COLUMN purpose TEXT NOT NULL DEFAULT 'BIND',
+    ADD COLUMN attempts INT NOT NULL DEFAULT 0;
+
+CREATE INDEX IF NOT EXISTS idx_email_verifications_user_purpose
+ON email_verifications(user_id, purpose);
+    """.trimIndent()
+)
+
 val migrations = listOf(
     migration_1,
     migration_2,
     migration_3,
+    migration_4,
 )

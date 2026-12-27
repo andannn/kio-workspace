@@ -7,9 +7,13 @@ import kio.shared.sendSmtpEmail
 import kotlinx.coroutines.CancellationException
 import kotlin.random.Random
 
+private const val EMAIL_VERIFICATION_COOLDOWN_SECONDS = 60L
+internal const val MAX_EMAIL_VERIFICATION_ATTEMPTS = 5
+
 enum class EmailVerificationPurpose {
     BIND,
     LOGIN,
+    PASSWORD_RESET,
 }
 
 sealed class SendVerificationCodeResult {
@@ -18,6 +22,7 @@ sealed class SendVerificationCodeResult {
 }
 
 interface EmailVerificationSender {
+    fun cooldownSeconds(): Long
     suspend fun sendVerificationCode(
         userId: Long,
         email: String,
@@ -37,13 +42,15 @@ fun EmailVerificationSender(
 private class LocalEmailVerificationSender(
     private val repo: AuthRepository,
 ) : EmailVerificationSender {
+    override fun cooldownSeconds(): Long = 0L
+
     override suspend fun sendVerificationCode(
         userId: Long,
         email: String,
         purpose: EmailVerificationPurpose,
     ): SendVerificationCodeResult {
         val code = "123456"
-        repo.createEmailVerification(userId, email, code)
+        repo.createEmailVerification(userId, email, code, purpose.name)
         println("[LOCAL_DB] Email verification code (${purpose.name}) for $email: $code")
         return SendVerificationCodeResult.Success
     }
@@ -53,13 +60,15 @@ private class SmtpEmailVerificationSender(
     private val repo: AuthRepository,
     private val smtp: SmtpConfig,
 ) : EmailVerificationSender {
+    override fun cooldownSeconds(): Long = EMAIL_VERIFICATION_COOLDOWN_SECONDS
+
     override suspend fun sendVerificationCode(
         userId: Long,
         email: String,
         purpose: EmailVerificationPurpose,
     ): SendVerificationCodeResult {
         val code = Random.nextInt(100000, 1000000).toString()
-        repo.createEmailVerification(userId, email, code)
+        repo.createEmailVerification(userId, email, code, purpose.name)
         val (subject, heading, description) = when (purpose) {
             EmailVerificationPurpose.BIND -> Triple(
                 "Kio Auth 邮箱验证码",
@@ -71,6 +80,12 @@ private class SmtpEmailVerificationSender(
                 "Kio Auth 登录验证码",
                 "登录验证码",
                 "你正在登录 Kio 账号，请在页面中输入以下验证码完成登录：",
+            )
+
+            EmailVerificationPurpose.PASSWORD_RESET -> Triple(
+                "Kio Auth 重置密码验证码",
+                "重置密码验证码",
+                "你正在重置 Kio 账号密码，请在页面中输入以下验证码完成重置：",
             )
         }
         return try {

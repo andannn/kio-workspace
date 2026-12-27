@@ -69,6 +69,7 @@ suspend fun CoroutineScope.authApp(
                     env = env,
                     cookieSecure = cookieSecure,
                 )
+                passwordResetRoutes(emailSender = emailSender)
                 accountRoutes(emailSender = emailSender)
                 assetlinksRoutes()
 

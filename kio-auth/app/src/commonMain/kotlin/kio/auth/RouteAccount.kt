@@ -4,6 +4,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kio.auth.internal.encodeBase64Url
+import kio.auth.internal.isApiClient
 import kio.auth.internal.isValidEmail
 import kio.auth.internal.requirePageUser
 import kio.auth.internal.verifyRegistrationResponse
@@ -18,6 +19,7 @@ import kio.http.requestCookies
 import kio.http.respond
 import kio.http.respondText
 import kio.http.route
+import kio.shared.hashPassword
 import kio.shared.html
 import kotlinx.html.TagConsumer
 import kotlinx.html.id
@@ -86,6 +88,10 @@ fun Route.accountRoutes(emailSender: EmailVerificationSender) {
             post("send") { call -> call.handleSendEmailCode(emailSender) }
             post("verify") { call -> call.handleVerifyEmailCode() }
         }
+        route("password") {
+            get { call -> call.handlePasswordPage() }
+            post { call -> call.handleUpdatePassword() }
+        }
     }
 }
 
@@ -99,6 +105,7 @@ private suspend fun CallContext.handleAccountPage() {
         passkeys = passkeys,
         email = userRow?.email,
         emailVerified = userRow?.emailVerified ?: false,
+        passwordUpdated = requestParameters["passwordUpdated"] == "1",
     )
 }
 
@@ -267,8 +274,9 @@ private suspend fun CallContext.handleSendEmailCode(emailSender: EmailVerificati
         return
     }
 
-    if (repo.hasRecentEmailVerification(user.userId)) {
-        respondEmailVerifyError("发送过于频繁，请 60 秒后再试。")
+    val cooldownSeconds = emailSender.cooldownSeconds()
+    if (cooldownSeconds > 0 && repo.hasRecentEmailVerification(user.userId, cooldownSeconds = cooldownSeconds)) {
+        respondEmailVerifyError("发送过于频繁，请 $cooldownSeconds 秒后再试。")
         return
     }
 
@@ -339,4 +347,84 @@ private suspend fun CallContext.respondEmailVerifyHtml(block: TagConsumer<*>.() 
         contentType = ContentType.Text.Html,
         status = HttpStatusCode.OK,
     )
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handlePasswordPage() {
+    val user = requirePageUser("/account/password") ?: return
+    val userRow = repo.findUserById(user.userId)
+    authAccountPasswordPage(
+        emailVerified = userRow?.emailVerified ?: false,
+    )
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handleUpdatePassword() {
+    val user = requireSessionUser() ?: return
+    val params = receiveFormParameters()
+    val currentPassword = params["currentPassword"].orEmpty()
+    val newPassword = params["newPassword"].orEmpty()
+    val confirmPassword = params["confirmPassword"].orEmpty()
+
+    if (currentPassword.isEmpty() || newPassword.isEmpty() || confirmPassword.isEmpty()) {
+        respondAccountPasswordError(HttpStatusCode.BadRequest, "请填写所有密码字段。")
+        return
+    }
+
+    if (newPassword != confirmPassword) {
+        respondAccountPasswordError(HttpStatusCode.BadRequest, "两次输入的新密码不一致。")
+        return
+    }
+
+    val userRow = repo.findUserById(user.userId)
+    if (userRow == null || userRow.status != "ACTIVE") {
+        respondAccountPasswordError(HttpStatusCode.Unauthorized, "账号状态异常。")
+        return
+    }
+
+    if (hashPassword(currentPassword) != userRow.passwordHash) {
+        respondAccountPasswordError(HttpStatusCode.Unauthorized, "当前密码错误。")
+        return
+    }
+
+    if (newPassword == currentPassword) {
+        respondAccountPasswordError(HttpStatusCode.BadRequest, "新密码不能与当前密码相同。")
+        return
+    }
+
+    val currentSessionId = requestCookies()["session"]
+    repo.updatePassword(
+        userId = user.userId,
+        newPasswordHash = hashPassword(newPassword),
+        keepSessionId = currentSessionId,
+    )
+
+    if (isApiClient()) {
+        respond(HttpStatusCode.OK)
+    } else {
+        respond(
+            HttpStatusCode.OK,
+            configHeaders = { append("HX-Redirect", "/account?passwordUpdated=1") },
+        )
+    }
+}
+
+private suspend fun CallContext.respondAccountPasswordError(
+    status: HttpStatusCode,
+    message: String,
+) {
+    if (isApiClient()) {
+        respond(status, message)
+    } else {
+        respondText(
+            text = html {
+                p(classes = "app-error") {
+                    id = "password-error"
+                    +message
+                }
+            },
+            contentType = ContentType.Text.Html,
+            status = HttpStatusCode.OK,
+        )
+    }
 }

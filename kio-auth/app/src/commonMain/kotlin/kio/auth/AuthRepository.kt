@@ -16,10 +16,25 @@ interface AuthRepository {
     suspend fun deleteSession(sessionId: String)
 
     suspend fun isEmailBoundByOtherUser(email: String, excludeUserId: Long): Boolean
-    suspend fun hasRecentEmailVerification(userId: Long, cooldownSeconds: Long = 60): Boolean
-    suspend fun createEmailVerification(userId: Long, email: String, code: String)
+    suspend fun hasRecentEmailVerification(
+        userId: Long,
+        cooldownSeconds: Long,
+        purpose: String? = null,
+    ): Boolean
+    suspend fun createEmailVerification(userId: Long, email: String, code: String, purpose: String = "BIND")
     suspend fun verifyAndBindEmail(userId: Long, email: String, code: String): Boolean
     suspend fun verifyEmailLoginCode(userId: Long, email: String, code: String): Boolean
+    suspend fun resetPasswordWithEmailCode(
+        userId: Long,
+        email: String,
+        code: String,
+        newPasswordHash: String,
+    ): ResetPasswordResult
+    suspend fun updatePassword(
+        userId: Long,
+        newPasswordHash: String,
+        keepSessionId: String? = null,
+    )
 
     suspend fun createPasskeyChallenge(challenge: String, userId: Long?)
     suspend fun consumePasskeyChallenge(challenge: String, expectedUserId: Long? = null): Boolean
@@ -73,11 +88,11 @@ private class AuthRepositoryImpl(
     override suspend fun isEmailBoundByOtherUser(email: String, excludeUserId: Long): Boolean =
         pgPool.useConnection { it.isEmailBoundByOtherUser(email, excludeUserId) }
 
-    override suspend fun hasRecentEmailVerification(userId: Long, cooldownSeconds: Long): Boolean =
-        pgPool.useConnection { it.hasRecentEmailVerification(userId, cooldownSeconds) }
+    override suspend fun hasRecentEmailVerification(userId: Long, cooldownSeconds: Long, purpose: String?): Boolean =
+        pgPool.useConnection { it.hasRecentEmailVerification(userId, cooldownSeconds, purpose) }
 
-    override suspend fun createEmailVerification(userId: Long, email: String, code: String) {
-        pgPool.useConnection { it.createEmailVerification(userId, email, code) }
+    override suspend fun createEmailVerification(userId: Long, email: String, code: String, purpose: String) {
+        pgPool.useConnection { it.createEmailVerification(userId, email, code, purpose) }
     }
 
     override suspend fun verifyAndBindEmail(userId: Long, email: String, code: String): Boolean =
@@ -85,6 +100,22 @@ private class AuthRepositoryImpl(
 
     override suspend fun verifyEmailLoginCode(userId: Long, email: String, code: String): Boolean =
         pgPool.useConnection { it.verifyEmailLoginCode(userId, email, code) }
+
+    override suspend fun resetPasswordWithEmailCode(
+        userId: Long,
+        email: String,
+        code: String,
+        newPasswordHash: String,
+    ): ResetPasswordResult =
+        pgPool.useConnection { it.resetPasswordWithEmailCode(userId, email, code, newPasswordHash) }
+
+    override suspend fun updatePassword(
+        userId: Long,
+        newPasswordHash: String,
+        keepSessionId: String?,
+    ) {
+        pgPool.useConnection { it.updatePassword(userId, newPasswordHash, keepSessionId) }
+    }
 
     override suspend fun createPasskeyChallenge(challenge: String, userId: Long?) {
         pgPool.useConnection { it.createPasskeyChallenge(challenge, userId) }

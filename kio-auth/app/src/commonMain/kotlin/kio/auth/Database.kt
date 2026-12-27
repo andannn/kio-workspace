@@ -5,8 +5,11 @@ import kio.postgres.conn.PgConnection
 import kio.postgres.conn.exec
 import kio.postgres.conn.param
 import kio.postgres.conn.query
+import kio.postgres.conn.transaction
 import kio.postgres.types.PgBool
+import kio.postgres.types.PgInt4
 import kio.postgres.types.PgInt8
+import kio.postgres.types.PostgresInt4Serializer
 import kio.postgres.types.PgText
 import kio.postgres.types.PgTimestampTz
 import kio.postgres.types.PostgresBoolSerializer
@@ -17,7 +20,6 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.nullable
-import org.kotlincrypto.hash.sha2.SHA256
 
 @Serializable
 data class AuthUserRow(
@@ -56,16 +58,6 @@ data class PasskeyCredentialEntity(
     @SerialName("last_used_at")
     val lastUsedAt: PgTimestampTz?,
 )
-
-fun hashPassword(password: String): String {
-    val digest = SHA256().digest(password.encodeToByteArray())
-    return digest.joinToString("") { byte ->
-        val v = byte.toInt() and 0xFF
-        val hi = "0123456789abcdef"[v ushr 4]
-        val lo = "0123456789abcdef"[v and 0x0F]
-        "$hi$lo"
-    }
-}
 
 suspend fun PgConnection.createUser(username: String, passwordHash: String, nickname: String = username): AuthUserRow? {
     return query<AuthUserRow>(
@@ -192,38 +184,66 @@ suspend fun PgConnection.isEmailBoundByOtherUser(email: String, excludeUserId: L
     return row != null
 }
 
-suspend fun PgConnection.hasRecentEmailVerification(userId: Long, cooldownSeconds: Long = 60): Boolean {
+suspend fun PgConnection.hasRecentEmailVerification(
+    userId: Long,
+    cooldownSeconds: Long,
+    purpose: String? = null,
+): Boolean {
     @Serializable
     class RecentRow(@SerialName("id") val id: PgInt8)
 
-    val row = query<RecentRow>(
-        """
-        SELECT id
-        FROM email_verifications
-        WHERE user_id = $1
-          AND created_at > NOW() - ($2 || ' seconds')::INTERVAL
-        LIMIT 1
-        """.trimIndent()
-    ) {
-        param(userId, PostgresInt8Serializer)
-        param(cooldownSeconds.toString(), PostgresTextSerializer)
-    }.firstOrNull()
+    val row = if (purpose == null) {
+        query<RecentRow>(
+            """
+            SELECT id
+            FROM email_verifications
+            WHERE user_id = $1
+              AND created_at > NOW() - ($2 || ' seconds')::INTERVAL
+            LIMIT 1
+            """.trimIndent()
+        ) {
+            param(userId, PostgresInt8Serializer)
+            param(cooldownSeconds.toString(), PostgresTextSerializer)
+        }.firstOrNull()
+    } else {
+        query<RecentRow>(
+            """
+            SELECT id
+            FROM email_verifications
+            WHERE user_id = $1
+              AND purpose = $2
+              AND created_at > NOW() - ($3 || ' seconds')::INTERVAL
+            LIMIT 1
+            """.trimIndent()
+        ) {
+            param(userId, PostgresInt8Serializer)
+            param(purpose, PostgresTextSerializer)
+            param(cooldownSeconds.toString(), PostgresTextSerializer)
+        }.firstOrNull()
+    }
     return row != null
 }
 
-suspend fun PgConnection.createEmailVerification(userId: Long, email: String, code: String) {
-    exec("DELETE FROM email_verifications WHERE expires_at <= NOW() OR user_id = $1") {
+suspend fun PgConnection.createEmailVerification(
+    userId: Long,
+    email: String,
+    code: String,
+    purpose: String = "BIND",
+) {
+    exec("DELETE FROM email_verifications WHERE expires_at <= NOW() OR (user_id = $1 AND purpose = $2)") {
         param(userId, PostgresInt8Serializer)
+        param(purpose, PostgresTextSerializer)
     }
     exec(
         """
-        INSERT INTO email_verifications (user_id, email, code)
-        VALUES ($1, $2, $3)
+        INSERT INTO email_verifications (user_id, email, code, purpose)
+        VALUES ($1, $2, $3, $4)
         """.trimIndent()
     ) {
         param(userId, PostgresInt8Serializer)
         param(email, PostgresTextSerializer)
         param(code, PostgresTextSerializer)
+        param(purpose, PostgresTextSerializer)
     }
 }
 
@@ -237,6 +257,7 @@ suspend fun PgConnection.verifyAndBindEmail(userId: Long, email: String, code: S
         WHERE user_id = $1
           AND LOWER(email) = LOWER($2)
           AND code = $3
+          AND purpose = 'BIND'
           AND expires_at > NOW()
         RETURNING id
         """.trimIndent()
@@ -271,6 +292,7 @@ suspend fun PgConnection.verifyEmailLoginCode(userId: Long, email: String, code:
         WHERE user_id = $1
           AND LOWER(email) = LOWER($2)
           AND code = $3
+          AND purpose = 'LOGIN'
           AND expires_at > NOW()
         RETURNING id
         """.trimIndent()
@@ -280,6 +302,110 @@ suspend fun PgConnection.verifyEmailLoginCode(userId: Long, email: String, code:
         param(code, PostgresTextSerializer)
     }.firstOrNull()
     return consumed != null
+}
+
+enum class ResetPasswordResult {
+    Success,
+    ExpiredOrMissing,
+    InvalidCode,
+    TooManyAttempts,
+}
+
+suspend fun PgConnection.resetPasswordWithEmailCode(
+    userId: Long,
+    email: String,
+    code: String,
+    newPasswordHash: String,
+): ResetPasswordResult {
+    @Serializable
+    class VerificationRow(
+        @SerialName("id") val id: PgInt8,
+        @SerialName("code") val code: PgText,
+        @SerialName("attempts") val attempts: PgInt4,
+    )
+
+    return transaction { tx ->
+        val row = tx.query<VerificationRow>(
+            """
+            SELECT id, code, attempts
+            FROM email_verifications
+            WHERE user_id = $1
+              AND LOWER(email) = LOWER($2)
+              AND purpose = 'PASSWORD_RESET'
+              AND expires_at > NOW()
+            ORDER BY id DESC
+            LIMIT 1
+            FOR UPDATE
+            """.trimIndent()
+        ) {
+            param(userId, PostgresInt8Serializer)
+            param(email, PostgresTextSerializer)
+        }.firstOrNull() ?: return@transaction ResetPasswordResult.ExpiredOrMissing
+
+        if (row.code != code) {
+            val nextAttempts = row.attempts + 1
+            if (nextAttempts >= MAX_EMAIL_VERIFICATION_ATTEMPTS) {
+                tx.exec("DELETE FROM email_verifications WHERE id = $1") {
+                    param(row.id, PostgresInt8Serializer)
+                }
+                return@transaction ResetPasswordResult.TooManyAttempts
+            }
+            tx.exec("UPDATE email_verifications SET attempts = $2 WHERE id = $1") {
+                param(row.id, PostgresInt8Serializer)
+                param(nextAttempts, PostgresInt4Serializer)
+            }
+            return@transaction ResetPasswordResult.InvalidCode
+        }
+
+        tx.exec("DELETE FROM email_verifications WHERE id = $1") {
+            param(row.id, PostgresInt8Serializer)
+        }
+        tx.exec(
+            """
+            UPDATE users
+            SET password_hash = $2,
+                updated_at = NOW()
+            WHERE id = $1
+            """.trimIndent()
+        ) {
+            param(userId, PostgresInt8Serializer)
+            param(newPasswordHash, PostgresTextSerializer)
+        }
+        tx.exec("DELETE FROM sessions WHERE user_id = $1") {
+            param(userId, PostgresInt8Serializer)
+        }
+        ResetPasswordResult.Success
+    }
+}
+
+suspend fun PgConnection.updatePassword(
+    userId: Long,
+    newPasswordHash: String,
+    keepSessionId: String? = null,
+) {
+    transaction { tx ->
+        tx.exec(
+            """
+            UPDATE users
+            SET password_hash = $2,
+                updated_at = NOW()
+            WHERE id = $1
+            """.trimIndent()
+        ) {
+            param(userId, PostgresInt8Serializer)
+            param(newPasswordHash, PostgresTextSerializer)
+        }
+        if (keepSessionId != null) {
+            tx.exec("DELETE FROM sessions WHERE user_id = $1 AND id <> $2") {
+                param(userId, PostgresInt8Serializer)
+                param(keepSessionId, PostgresTextSerializer)
+            }
+        } else {
+            tx.exec("DELETE FROM sessions WHERE user_id = $1") {
+                param(userId, PostgresInt8Serializer)
+            }
+        }
+    }
 }
 
 suspend fun PgConnection.upsertPasskeyCredential(
