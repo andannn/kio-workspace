@@ -14,8 +14,10 @@ import kio.http.client.useConnection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
+import kotlin.time.Duration.Companion.seconds
 
 private const val DEFAULT_AUTH_POOL_CAPACITY = 8
+private val DEFAULT_AUTH_POOL_MAX_IDLE_TIME = 30.seconds
 
 interface AuthClient {
     suspend fun getSessionUser(sessionId: String): AuthUser?
@@ -38,6 +40,7 @@ internal fun AuthClient(
 ): AuthClient = PooledAuthClient(
     pool = CoroutineScope(SupervisorJob()).HttpClientConnectionPool(
         capacity = poolCapacity,
+        maxIdleTime = DEFAULT_AUTH_POOL_MAX_IDLE_TIME,
         newConnection = { connect() },
     ),
 )
