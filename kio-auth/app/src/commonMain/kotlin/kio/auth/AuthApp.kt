@@ -8,7 +8,7 @@ import kio.shared.CURRENT_DATA_SOURCE
 import kio.shared.DataSourceType
 import kio.shared.createPgPool
 import kio.shared.httpServer
-import kio.http.AsyncLoggingBackEnd
+import kio.logger.AsyncLoggingBackEnd
 import kio.http.CallContext
 import kio.http.CallId
 import kio.http.DefaultExceptionHandler

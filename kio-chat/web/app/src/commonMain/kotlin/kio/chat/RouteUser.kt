@@ -14,9 +14,9 @@ import kio.chat.domain.WebSocketSessionReady
 import kio.shared.html
 import kio.shared.json
 import kio.http.WebsocketContext
-import kio.http.currentLogger
-import kio.http.info
 import kio.http.sendText
+import kio.logger.currentLogger
+import kio.logger.info
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable

@@ -3,9 +3,9 @@ package kio.note.domain
 import kio.async.AsyncRawSource
 import kio.async.buffered
 import kio.async.poller
-import kio.http.currentLogger
-import kio.http.info
-import kio.http.trace
+import kio.logger.currentLogger
+import kio.logger.info
+import kio.logger.trace
 import kio.note.common.UPLOAD_DIR
 import kio.note.common.imageUrlToLocalPath
 import kio.shared.fileSink

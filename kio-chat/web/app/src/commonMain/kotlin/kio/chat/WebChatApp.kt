@@ -12,6 +12,7 @@ import kio.chat.page.chatMainPage
 import kio.chat.util.Config
 import kio.chat.util.Env
 import kio.http.*
+import kio.logger.*
 import kio.shared.CURRENT_DATA_SOURCE
 import kio.shared.DataSourceType
 import kio.shared.KIO_AUTH_PUBLIC_PORT

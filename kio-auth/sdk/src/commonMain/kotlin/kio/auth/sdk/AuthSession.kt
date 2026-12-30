@@ -11,10 +11,10 @@ import kotlinx.coroutines.withContext
 
 fun AuthSession(
     config: AuthConfig,
-    verify: suspend (String) -> AuthUser? = sessionVerifier(config),
+    client: AuthClient = AuthClient(config),
 ): CallInterceptor = CallInterceptor { call, proceed ->
     val sessionId = call.requestCookies()[config.cookieName]
-    val user = if (sessionId.isNullOrBlank()) null else verify(sessionId)
+    val user = if (sessionId.isNullOrBlank()) null else client.getSessionUser(sessionId)
 
     if (user == null) {
         call.respondUnauthorizedRedirect(config)

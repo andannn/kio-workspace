@@ -21,6 +21,7 @@ kotlin {
             implementation(project(":shared"))
             api(libs.kio.http)
             api(libs.kio.io)
+            implementation(libs.kio.http.client)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

@@ -3,9 +3,9 @@ package kio.note.page
 import kio.auth.sdk.AuthConfig
 import kio.auth.sdk.requireAuthUser
 import kio.http.CallContext
-import kio.http.currentLogger
-import kio.http.info
 import kio.http.respondHtml
+import kio.logger.currentLogger
+import kio.logger.info
 import kio.note.components.noteAsideMenu
 import kio.note.components.noteContent
 import kio.note.components.noteMainContentEmpty

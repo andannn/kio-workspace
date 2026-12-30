@@ -11,6 +11,7 @@ import kio.shared.httpServer
 import kio.async.io.ServerSocket
 import kio.async.io.getEnv
 import kio.http.*
+import kio.logger.*
 import kio.note.domain.Repository
 import kio.note.page.noteMainPage
 import kio.shared.createPgPool

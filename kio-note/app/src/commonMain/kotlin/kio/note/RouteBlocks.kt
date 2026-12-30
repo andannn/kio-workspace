@@ -6,15 +6,15 @@ import kio.auth.sdk.requireAuthUser
 import kio.http.CallContext
 import kio.http.CallInterceptor
 import kio.http.Route
-import kio.http.currentLogger
 import kio.http.delete
-import kio.http.info
 import kio.http.post
 import kio.http.receiveFormParameters
 import kio.http.receiveMultipart
 import kio.http.respond
 import kio.http.respondHtml
 import kio.http.route
+import kio.logger.currentLogger
+import kio.logger.info
 import kio.note.components.noteBlock
 import kio.note.domain.BlockType
 import kio.note.domain.Repository

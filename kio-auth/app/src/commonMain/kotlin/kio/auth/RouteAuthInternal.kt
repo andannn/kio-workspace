@@ -2,12 +2,11 @@ package kio.auth
 
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.Parameters
-import io.ktor.http.formUrlEncode
 import kio.http.Route
 import kio.http.get
 import kio.http.respond
 import kio.http.respondText
+import kotlinx.serialization.json.Json
 
 context(repo: AuthRepository)
 fun Route.authInternalRoutes() {
@@ -24,15 +23,9 @@ fun Route.authInternalRoutes() {
             return@get
         }
 
-        val body = Parameters.build {
-            append("userId", user.userId.toString())
-            append("username", user.username)
-            append("nickname", user.nickname)
-        }.formUrlEncode()
-
         call.respondText(
-            text = body,
-            contentType = ContentType.Application.FormUrlEncoded,
+            text = Json.encodeToString(user),
+            contentType = ContentType.Application.Json,
             status = HttpStatusCode.OK,
         )
     }
