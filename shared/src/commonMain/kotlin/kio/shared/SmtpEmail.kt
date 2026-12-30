@@ -1,8 +1,10 @@
 package kio.shared
 
 import kio.async.AsyncSource
+import kio.async.io.asAsyncConnection
 import kio.async.io.buffered
-import kio.async.io.openConnection
+import kio.async.io.connectFirstAvailable
+import kio.async.io.resolveDns
 import kio.async.writeString
 import kio.tls.withClientTls
 import kotlinx.io.Buffer
@@ -38,7 +40,10 @@ suspend fun sendSmtpEmail(config: SmtpConfig, message: EmailMessage) {
     requireSingleLine(message.subject, "subject")
     config.fromName?.let { requireSingleLine(it, "fromName") }
 
-    val tlsConn = openConnection(config.host, config.port).withClientTls(host = config.host)
+    val addresses = resolveDns(config.host, config.port).getOrThrow()
+    val tlsConn = connectFirstAvailable(addresses).getOrThrow()
+        .asAsyncConnection()
+        .withClientTls(host = config.host)
     tlsConn.handShake()
     val conn = tlsConn.buffered()
 

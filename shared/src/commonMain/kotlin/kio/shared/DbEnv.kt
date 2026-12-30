@@ -1,9 +1,11 @@
 package kio.shared
 
+import kio.async.io.connectFirstAvailable
 import kio.async.io.getEnv
+import kio.async.io.resolveDns
 import kio.postgres.conn.PgConnection
 import kio.postgres.conn.PgConnectionPool
-import kio.postgres.conn.openPgConnection
+import kio.postgres.conn.asPgConnection
 import kotlinx.coroutines.CoroutineScope
 
 class DbEnv(
@@ -37,12 +39,13 @@ fun requireDbEnv(): DbEnv = DbEnv(
 )
 
 suspend fun CoroutineScope.openPgConnection(env: DbEnv): PgConnection {
-    return openPgConnection(
-        env.postgresHost,
-        env.postgresPort,
-        env.postgresUser,
-        env.postgresPassword,
-        env.postgresDatabase,
+    val addresses = resolveDns(env.postgresHost, env.postgresPort).getOrThrow()
+    val socket = connectFirstAvailable(addresses).getOrThrow()
+    return socket.asPgConnection(
+        scope = this,
+        user = env.postgresUser,
+        password = env.postgresPassword,
+        database = env.postgresDatabase,
     )
 }
 

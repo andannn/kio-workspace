@@ -1,11 +1,13 @@
 package kio.chat.db
 
+import kio.async.io.connectFirstAvailable
 import kio.async.io.getEnv
+import kio.async.io.resolveDns
 import kio.async.poller.select.Select
 import kio.async.runPollEventLoop
 import kio.postgres.conn.PgConnection
+import kio.postgres.conn.asPgConnection
 import kio.postgres.conn.exec
-import kio.postgres.conn.openPgConnection
 import kio.postgres.conn.query
 import kio.postgres.migration.MigrationResult
 import kio.postgres.migration.migrate
@@ -120,9 +122,10 @@ class MigrationTest {
             val database = getEnv("POSTGRES_DB") ?: error("no value found: POSTGRES_DB")
 
             withTimeout(1.seconds) {
-                val conn = openPgConnection(
-                    host = host,
-                    port = port,
+                val addresses = resolveDns(host, port).getOrThrow()
+                val socket = connectFirstAvailable(addresses).getOrThrow()
+                val conn = socket.asPgConnection(
+                    scope = this@runPollEventLoop,
                     user = user,
                     password = password,
                     database = database,

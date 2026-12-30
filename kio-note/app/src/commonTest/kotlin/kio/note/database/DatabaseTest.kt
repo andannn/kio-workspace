@@ -1,12 +1,14 @@
 package kio.note.database
 
 import kio.async.PollerFactory
+import kio.async.io.connectFirstAvailable
 import kio.async.io.getEnv
+import kio.async.io.resolveDns
 import kio.async.runPollEventLoop
 import kio.note.db.dropAllTables
 import kio.note.db.migrations
 import kio.postgres.conn.PgConnection
-import kio.postgres.conn.openPgConnection
+import kio.postgres.conn.asPgConnection
 import kio.postgres.migration.MigrationResult
 import kio.postgres.migration.migrate
 import kotlinx.coroutines.withTimeout
@@ -268,9 +270,10 @@ abstract class DatabaseTest {
             val database = getEnv("POSTGRES_DB") ?: error("no value found: POSTGRES_DB")
 
             withTimeout(1.seconds) {
-                val conn = openPgConnection(
-                    host = host,
-                    port = port,
+                val addresses = resolveDns(host, port).getOrThrow()
+                val socket = connectFirstAvailable(addresses).getOrThrow()
+                val conn = socket.asPgConnection(
+                    scope = this@runPollEventLoop,
                     user = user,
                     password = password,
                     database = database,

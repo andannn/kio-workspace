@@ -2,8 +2,10 @@ package kio.auth.sdk
 
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.parseQueryString
+import kio.async.io.asAsyncConnection
 import kio.async.io.buffered
-import kio.async.io.openConnection
+import kio.async.io.connectFirstAvailable
+import kio.async.io.resolveDns
 import kio.async.readString
 import kio.async.writeString
 import kotlinx.coroutines.sync.Mutex
@@ -60,7 +62,10 @@ private suspend fun verifySession(
 }
 
 private suspend fun fetchSessionUser(config: AuthConfig, sessionId: String): AuthUser? {
-    val conn = openConnection(config.verifyHost, config.verifyPort).buffered()
+    val addresses = resolveDns(config.verifyHost, config.verifyPort).getOrThrow()
+    val conn = connectFirstAvailable(addresses).getOrThrow()
+        .asAsyncConnection()
+        .buffered()
     val rawResponse = try {
         val request = buildString {
             append("GET /internal/session?id=")
