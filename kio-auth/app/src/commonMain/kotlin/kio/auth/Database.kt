@@ -378,6 +378,20 @@ suspend fun PgConnection.resetPasswordWithEmailCode(
     }
 }
 
+suspend fun PgConnection.updateNickname(userId: Long, nickname: String) {
+    exec(
+        """
+        UPDATE users
+        SET nickname = $2,
+            updated_at = NOW()
+        WHERE id = $1
+        """.trimIndent()
+    ) {
+        param(userId, PostgresInt8Serializer)
+        param(nickname, PostgresTextSerializer)
+    }
+}
+
 suspend fun PgConnection.updatePassword(
     userId: Long,
     newPasswordHash: String,

@@ -88,6 +88,10 @@ fun Route.accountRoutes(emailSender: EmailVerificationSender) {
             post("send") { call -> call.handleSendEmailCode(emailSender) }
             post("verify") { call -> call.handleVerifyEmailCode() }
         }
+        route("nickname") {
+            get { call -> call.handleNicknamePage() }
+            post { call -> call.handleUpdateNickname() }
+        }
         route("password") {
             get { call -> call.handlePasswordPage() }
             post { call -> call.handleUpdatePassword() }
@@ -105,6 +109,7 @@ private suspend fun CallContext.handleAccountPage() {
         passkeys = passkeys,
         email = userRow?.email,
         emailVerified = userRow?.emailVerified ?: false,
+        nicknameUpdated = requestParameters["nicknameUpdated"] == "1",
         passwordUpdated = requestParameters["passwordUpdated"] == "1",
     )
 }
@@ -344,6 +349,50 @@ private suspend fun CallContext.respondEmailCodeSent(success: String, email: Str
 private suspend fun CallContext.respondEmailVerifyHtml(block: TagConsumer<*>.() -> Unit) {
     respondText(
         text = html(block),
+        contentType = ContentType.Text.Html,
+        status = HttpStatusCode.OK,
+    )
+}
+
+private const val MAX_NICKNAME_LENGTH = 64
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handleNicknamePage() {
+    val user = requirePageUser("/account/nickname") ?: return
+    authAccountNicknamePage(currentNickname = user.nickname)
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handleUpdateNickname() {
+    val user = requirePageUser("/account/nickname") ?: return
+    val params = receiveFormParameters()
+    val nickname = params["nickname"]?.trim().orEmpty()
+
+    if (nickname.isEmpty()) {
+        respondAccountNicknameError("请输入昵称。")
+        return
+    }
+
+    if (nickname.length > MAX_NICKNAME_LENGTH) {
+        respondAccountNicknameError("昵称长度不能超过 $MAX_NICKNAME_LENGTH 个字符。")
+        return
+    }
+
+    repo.updateNickname(user.userId, nickname)
+    respond(
+        HttpStatusCode.OK,
+        configHeaders = { append("HX-Redirect", "/account?nicknameUpdated=1") },
+    )
+}
+
+private suspend fun CallContext.respondAccountNicknameError(message: String) {
+    respondText(
+        text = html {
+            p(classes = "app-error") {
+                id = "nickname-error"
+                +message
+            }
+        },
         contentType = ContentType.Text.Html,
         status = HttpStatusCode.OK,
     )

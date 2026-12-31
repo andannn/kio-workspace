@@ -463,6 +463,7 @@ suspend fun CallContext.authAccountPage(
     passkeys: List<PasskeyCredentialEntity>,
     email: String? = null,
     emailVerified: Boolean = false,
+    nicknameUpdated: Boolean = false,
     passwordUpdated: Boolean = false,
 ) {
     respondHtml(status = HttpStatusCode.OK) {
@@ -474,6 +475,12 @@ suspend fun CallContext.authAccountPage(
                     p(classes = "settings-subtitle") { +"管理你的 Kio 账号" }
                 }
 
+                if (nicknameUpdated) {
+                    p(classes = "settings-success") {
+                        +"昵称已更新。"
+                    }
+                }
+
                 if (passwordUpdated) {
                     p(classes = "settings-success") {
                         +"密码已更新，其他设备登录已失效。"
@@ -483,11 +490,17 @@ suspend fun CallContext.authAccountPage(
                 section(classes = "settings-group") {
                     h2(classes = "settings-group-title") { +"基本信息" }
                     div(classes = "settings-list") {
-                        div(classes = "settings-row") {
+                        a(href = "/account/nickname", classes = "settings-row settings-row-link") {
                             div(classes = "settings-row-content") {
                                 span(classes = "settings-row-title") { +"昵称" }
                             }
-                            span(classes = "settings-row-value") { +user.nickname }
+                            div(classes = "settings-row-trailing") {
+                                span(classes = "settings-row-value") { +user.nickname }
+                                span(classes = "settings-chevron") {
+                                    attributes["aria-hidden"] = "true"
+                                    +"›"
+                                }
+                            }
                         }
                         div(classes = "settings-row") {
                             div(classes = "settings-row-content") {
@@ -573,6 +586,54 @@ suspend fun CallContext.authAccountPage(
                                 +"退出登录"
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+suspend fun CallContext.authAccountNicknamePage(
+    currentNickname: String,
+) {
+    respondHtml(status = HttpStatusCode.OK) {
+        authHead("修改昵称 - Kio Auth")
+        body(classes = "settings-page") {
+            main(classes = "settings-container") {
+                header(classes = "settings-header") {
+                    a(href = "/account", classes = "settings-back-link") { +"← 返回账号管理" }
+                    h1 { +"修改昵称" }
+                    p(classes = "settings-subtitle") { +"设置你在 Kio 服务中显示的名称" }
+                }
+
+                section(classes = "settings-group") {
+                    div(classes = "settings-list") {
+                        form(action = "/account/nickname", method = FormMethod.post, classes = "settings-form-block") {
+                            attributes["novalidate"] = ""
+                            hxPost = "/account/nickname"
+                            hxTarget = "#nickname-error"
+                            hxSwap = "outerHTML"
+                            attributes["hx-disabled-elt"] = "find button"
+
+                            label {
+                                htmlFor = "nickname"
+                                +"昵称"
+                            }
+                            input(type = InputType.text, name = "nickname", classes = "app-input") {
+                                id = "nickname"
+                                value = currentNickname
+                                placeholder = "请输入新昵称"
+                                autoComplete = "nickname"
+                                maxLength = "64"
+                                autoFocus = true
+                                required = true
+                            }
+
+                            primaryButton(label = "保存昵称", type = ButtonType.submit, extraClasses = "auth-submit")
+                        }
+                    }
+                    p(classes = "app-error") {
+                        id = "nickname-error"
                     }
                 }
             }

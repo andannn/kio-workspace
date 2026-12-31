@@ -30,6 +30,7 @@ interface AuthRepository {
         code: String,
         newPasswordHash: String,
     ): ResetPasswordResult
+    suspend fun updateNickname(userId: Long, nickname: String)
     suspend fun updatePassword(
         userId: Long,
         newPasswordHash: String,
@@ -108,6 +109,10 @@ private class AuthRepositoryImpl(
         newPasswordHash: String,
     ): ResetPasswordResult =
         pgPool.useConnection { it.resetPasswordWithEmailCode(userId, email, code, newPasswordHash) }
+
+    override suspend fun updateNickname(userId: Long, nickname: String) {
+        pgPool.useConnection { it.updateNickname(userId, nickname) }
+    }
 
     override suspend fun updatePassword(
         userId: Long,
