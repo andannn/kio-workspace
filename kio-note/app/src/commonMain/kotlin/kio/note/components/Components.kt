@@ -34,6 +34,7 @@ fun TagConsumer<*>.noteAsideMenu(
     nickname: String,
     username: String? = null,
     userId: Long? = null,
+    avatarUrl: String? = null,
 ) {
 
     val noteListId = "note-list-items"
@@ -112,6 +113,7 @@ fun TagConsumer<*>.noteAsideMenu(
             nickname = nickname,
             username = username,
             userId = userId,
+            avatarUrl = avatarUrl,
             accountUrl = accountUrl,
             logoutUrl = logoutUrl,
         )

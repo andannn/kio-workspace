@@ -12,6 +12,7 @@ import kio.shared.hxTarget
 import kio.shared.kioHead
 import kio.shared.primaryButton
 import kio.shared.secondaryButton
+import kio.shared.userAvatar
 import kotlinx.html.*
 
 suspend fun CallContext.authLoginPage(
@@ -458,11 +459,14 @@ suspend fun CallContext.authRegisterPage(
 }
 
 suspend fun CallContext.authAccountPage(
+    userId: Long,
     username: String,
     nickname: String,
     passkeys: List<PasskeyCredential>,
+    avatarKey: String? = null,
     email: String? = null,
     emailVerified: Boolean = false,
+    avatarUpdated: Boolean = false,
     nicknameUpdated: Boolean = false,
     passwordUpdated: Boolean = false,
 ) {
@@ -473,6 +477,12 @@ suspend fun CallContext.authAccountPage(
                 header(classes = "settings-header") {
                     h1 { +"账号管理" }
                     p(classes = "settings-subtitle") { +"管理你的 Kio 账号" }
+                }
+
+                if (avatarUpdated) {
+                    p(classes = "settings-success") {
+                        +"头像已更新。"
+                    }
                 }
 
                 if (nicknameUpdated) {
@@ -490,6 +500,23 @@ suspend fun CallContext.authAccountPage(
                 section(classes = "settings-group") {
                     h2(classes = "settings-group-title") { +"基本信息" }
                     div(classes = "settings-list") {
+                        a(href = "/account/avatar", classes = "settings-row settings-row-link") {
+                            div(classes = "settings-row-content") {
+                                span(classes = "settings-row-title") { +"头像" }
+                            }
+                            div(classes = "settings-row-trailing") {
+                                userAvatar(
+                                    name = nickname.ifBlank { username },
+                                    key = userId,
+                                    avatarUrl = avatarKey?.let { "/avatars/$it" },
+                                    classes = "settings-avatar-thumb",
+                                )
+                                span(classes = "settings-chevron") {
+                                    attributes["aria-hidden"] = "true"
+                                    +"›"
+                                }
+                            }
+                        }
                         a(href = "/account/nickname", classes = "settings-row settings-row-link") {
                             div(classes = "settings-row-content") {
                                 span(classes = "settings-row-title") { +"昵称" }
@@ -522,18 +549,6 @@ suspend fun CallContext.authAccountPage(
                                         +"$email（未认证）"
                                     }
                                 }
-                                span(classes = "settings-chevron") {
-                                    attributes["aria-hidden"] = "true"
-                                    +"›"
-                                }
-                            }
-                        }
-                        a(href = "/account/password", classes = "settings-row settings-row-link") {
-                            div(classes = "settings-row-content") {
-                                span(classes = "settings-row-title") { +"密码" }
-                            }
-                            div(classes = "settings-row-trailing") {
-                                span(classes = "settings-row-value") { +"修改密码" }
                                 span(classes = "settings-chevron") {
                                     attributes["aria-hidden"] = "true"
                                     +"›"
@@ -584,6 +599,88 @@ suspend fun CallContext.authAccountPage(
                         form(action = "/logout", method = FormMethod.post) {
                             button(type = ButtonType.submit, classes = "settings-row settings-row-button settings-row-danger") {
                                 +"退出登录"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+suspend fun CallContext.authAccountAvatarPage(
+    userId: Long,
+    username: String,
+    nickname: String,
+    avatarKey: String? = null,
+) {
+    val displayName = nickname.ifBlank { username }
+    respondHtml(status = HttpStatusCode.OK) {
+        authHead("修改头像 - Kio Auth")
+        body(classes = "settings-page") {
+            main(classes = "settings-container") {
+                header(classes = "settings-header") {
+                    a(href = "/account", classes = "settings-back-link") { +"← 返回账号管理" }
+                    h1 { +"修改头像" }
+                    p(classes = "settings-subtitle") { +"上传新头像，支持常见图片格式" }
+                }
+
+                section(classes = "settings-group") {
+                    div(classes = "settings-list") {
+                        form(
+                            action = "/account/avatar",
+                            method = FormMethod.post,
+                            encType = FormEncType.multipartFormData,
+                            classes = "settings-form-block settings-avatar-form",
+                        ) {
+                            hxPost = "/account/avatar"
+                            attributes["hx-encoding"] = "multipart/form-data"
+                            hxTarget = "#avatar-error"
+                            hxSwap = "outerHTML"
+                            attributes["hx-disabled-elt"] = "find button"
+
+                            label(classes = "settings-avatar-picker") {
+                                htmlFor = "avatar"
+                                span(classes = "settings-avatar-preview-wrap") {
+                                    id = "avatar-preview-wrap"
+                                    userAvatar(
+                                        name = displayName,
+                                        key = userId,
+                                        avatarUrl = avatarKey?.let { "/avatars/$it" },
+                                        classes = "settings-avatar-preview",
+                                    )
+                                }
+                                span(classes = "settings-avatar-picker-hint") {
+                                    id = "avatar-file-name"
+                                    +"点击头像选择图片"
+                                }
+                            }
+                            input(type = InputType.file, name = "avatar", classes = "settings-file-hidden") {
+                                id = "avatar"
+                                accept = "image/*"
+                            }
+
+                            primaryButton(label = "保存头像", type = ButtonType.submit, extraClasses = "auth-submit") {
+                                id = "avatar-submit-btn"
+                                disabled = true
+                            }
+                        }
+                    }
+                    p(classes = "app-error") {
+                        id = "avatar-error"
+                    }
+                }
+
+                if (avatarKey != null) {
+                    section(classes = "settings-group") {
+                        div(classes = "settings-list") {
+                            form(action = "/account/avatar/reset", method = FormMethod.post) {
+                                hxPost = "/account/avatar/reset"
+                                hxConfirm = "确定要恢复默认头像吗？"
+                                attributes["hx-disabled-elt"] = "find button"
+                                button(type = ButtonType.submit, classes = "settings-row settings-row-button settings-row-danger") {
+                                    +"恢复默认头像"
+                                }
                             }
                         }
                     }

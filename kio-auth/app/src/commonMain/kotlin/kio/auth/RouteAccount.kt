@@ -3,6 +3,7 @@ package kio.auth
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import kio.async.AsyncRawSource
 import kio.auth.internal.encodeBase64Url
 import kio.auth.internal.isApiClient
 import kio.auth.internal.isValidEmail
@@ -14,6 +15,7 @@ import kio.http.delete
 import kio.http.get
 import kio.http.post
 import kio.http.receiveFormParameters
+import kio.http.receiveMultipart
 import kio.http.requestCookies
 import kio.http.respond
 import kio.http.respondText
@@ -91,6 +93,12 @@ fun Route.accountRoutes(emailSender: EmailVerificationSender) {
             get { call -> call.handleNicknamePage() }
             post { call -> call.handleUpdateNickname() }
         }
+        route("avatar") {
+            get { call -> call.handleAvatarPage() }
+            post { call -> call.handleUpdateAvatar() }
+            post("reset") { call -> call.handleResetAvatar() }
+            delete { call -> call.handleResetAvatar() }
+        }
         route("password") {
             get { call -> call.handlePasswordPage() }
             post { call -> call.handleUpdatePassword() }
@@ -108,11 +116,14 @@ private suspend fun CallContext.handleAccountPage() {
     }
     val passkeys = repo.getPasskeyCredentialsByUserId(userId)
     authAccountPage(
+        userId = userRow.id,
         username = userRow.username,
         nickname = userRow.nickname,
         passkeys = passkeys,
+        avatarKey = userRow.avatarKey,
         email = userRow.email,
         emailVerified = userRow.emailVerified,
+        avatarUpdated = requestParameters["avatarUpdated"] == "1",
         nicknameUpdated = requestParameters["nicknameUpdated"] == "1",
         passwordUpdated = requestParameters["passwordUpdated"] == "1",
     )
@@ -388,6 +399,92 @@ private suspend fun CallContext.handleUpdateNickname() {
         HttpStatusCode.OK,
         configHeaders = { append("HX-Redirect", "/account?nicknameUpdated=1") },
     )
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handleAvatarPage() {
+    val userId = requirePageUserId("/account/avatar") ?: return
+    val userRow = repo.findUserById(userId)
+    if (userRow == null) {
+        respond(HttpStatusCode.Unauthorized)
+        return
+    }
+    authAccountAvatarPage(
+        userId = userRow.id,
+        username = userRow.username,
+        nickname = userRow.nickname,
+        avatarKey = userRow.avatarKey,
+    )
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handleUpdateAvatar() {
+    val userId = requireSessionUserId() ?: return
+    val reader = receiveMultipart()
+    var avatarSource: AsyncRawSource? = null
+    while (true) {
+        val part = reader.nextPart() ?: break
+        if (part.contentDisposition?.name == "avatar") {
+            avatarSource = part.body
+            break
+        }
+    }
+    val source = avatarSource ?: run {
+        respondAccountAvatarError(HttpStatusCode.BadRequest, "请选择要上传的头像图片。")
+        return
+    }
+
+    when (val result = repo.updateAvatar(userId, source)) {
+        is UpdateAvatarResult.Success -> {
+            if (isApiClient()) {
+                respondText(text = result.avatarKey, status = HttpStatusCode.OK)
+            } else {
+                respond(
+                    HttpStatusCode.OK,
+                    configHeaders = { append("HX-Redirect", "/account?avatarUpdated=1") },
+                )
+            }
+        }
+
+        UpdateAvatarResult.InvalidFormat -> respondAccountAvatarError(
+            status = HttpStatusCode.BadRequest,
+            message = "图片格式无效或处理失败。",
+        )
+    }
+}
+
+context(repo: AuthRepository)
+private suspend fun CallContext.handleResetAvatar() {
+    val userId = requireSessionUserId() ?: return
+    repo.resetAvatar(userId)
+    if (isApiClient()) {
+        respond(HttpStatusCode.OK)
+    } else {
+        respond(
+            HttpStatusCode.OK,
+            configHeaders = { append("HX-Redirect", "/account?avatarUpdated=1") },
+        )
+    }
+}
+
+private suspend fun CallContext.respondAccountAvatarError(
+    status: HttpStatusCode,
+    message: String,
+) {
+    if (isApiClient()) {
+        respond(status, message)
+    } else {
+        respondText(
+            text = html {
+                p(classes = "app-error") {
+                    id = "avatar-error"
+                    +message
+                }
+            },
+            contentType = ContentType.Text.Html,
+            status = HttpStatusCode.OK,
+        )
+    }
 }
 
 private suspend fun CallContext.respondAccountNicknameError(message: String) {

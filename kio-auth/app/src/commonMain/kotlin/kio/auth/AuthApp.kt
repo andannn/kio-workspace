@@ -62,6 +62,14 @@ suspend fun CoroutineScope.authApp(
                 assetlinksRoutes()
 
                 staticResource(
+                    remotePath = "/avatars",
+                    basePackage = "data/avatars",
+                    configHeaders = {
+                        append(HttpHeaders.CacheControl, "public, max-age=31536000, immutable")
+                    },
+                )
+
+                staticResource(
                     remotePath = "/",
                     basePackage = "resource",
                     configHeaders = {

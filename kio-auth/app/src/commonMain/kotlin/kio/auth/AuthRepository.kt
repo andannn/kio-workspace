@@ -1,5 +1,8 @@
 package kio.auth
 
+import kio.async.AsyncRawSource
+import kio.async.buffered
+import kio.async.poller
 import kio.auth.internal.AuthUserRow
 import kio.auth.internal.PasskeyCredentialEntity
 import kio.auth.internal.ResetPasswordResult
@@ -20,6 +23,7 @@ import kio.auth.internal.hasRecentEmailVerification
 import kio.auth.internal.isEmailBoundByOtherUser
 import kio.auth.internal.resetPasswordWithEmailCode
 import kio.auth.internal.touchPasskeyCredentialUsage
+import kio.auth.internal.updateAvatarKey
 import kio.auth.internal.updateNickname
 import kio.auth.internal.updatePassword
 import kio.auth.internal.upsertPasskeyCredential
@@ -27,6 +31,13 @@ import kio.auth.internal.verifyAndBindEmail
 import kio.auth.internal.verifyEmailLoginCode
 import kio.postgres.conn.PgConnectionPool
 import kio.postgres.conn.useConnection
+import kio.shared.compressImageSourceToWebp
+import kio.shared.fileSink
+import kio.shared.removeFile
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlin.uuid.Uuid
 
 fun AuthRepository(pgPool: PgConnectionPool): AuthRepository = AuthRepositoryImpl(pgPool)
 
@@ -38,7 +49,13 @@ data class AuthAccount(
     val status: String,
     val email: String? = null,
     val emailVerified: Boolean = false,
+    val avatarKey: String? = null,
 )
+
+sealed interface UpdateAvatarResult {
+    data class Success(val avatarKey: String) : UpdateAvatarResult
+    data object InvalidFormat : UpdateAvatarResult
+}
 
 data class PasskeyCredential(
     val credentialId: String,
@@ -76,6 +93,8 @@ interface AuthRepository {
         newPasswordHash: String,
     ): ResetPasswordResult
     suspend fun updateNickname(userId: Long, nickname: String)
+    suspend fun updateAvatar(userId: Long, fileSource: AsyncRawSource): UpdateAvatarResult
+    suspend fun resetAvatar(userId: Long)
     suspend fun updatePassword(
         userId: Long,
         newPasswordHash: String,
@@ -159,6 +178,45 @@ private class AuthRepositoryImpl(
         pgPool.useConnection { it.updateNickname(userId, nickname) }
     }
 
+    override suspend fun updateAvatar(userId: Long, fileSource: AsyncRawSource): UpdateAvatarResult {
+        val avatarKey = "${userId}_${Uuid.random()}.webp"
+        val filePath = Path(AVATAR_DIR, avatarKey)
+        filePath.parent?.let { SystemFileSystem.createDirectories(it) }
+
+        val io = currentCoroutineContext().poller.io
+        val result = io.compressImageSourceToWebp(
+            doSendInput = { sink ->
+                sink.transferFrom(fileSource)
+            },
+            doTransferData = { source ->
+                val finalSink = fileSink(filePath.toString()).buffered()
+                try {
+                    source.transferTo(finalSink)
+                    finalSink.flush()
+                } finally {
+                    finalSink.close()
+                }
+            },
+        )
+        if (result.isFailure) {
+            removeFile(filePath.toString(), mustExist = false)
+            return UpdateAvatarResult.InvalidFormat
+        }
+
+        val oldAvatarKey = pgPool.useConnection { it.updateAvatarKey(userId, avatarKey) }
+        if (oldAvatarKey != null && oldAvatarKey != avatarKey) {
+            removeFile(Path(AVATAR_DIR, oldAvatarKey).toString(), mustExist = false)
+        }
+        return UpdateAvatarResult.Success(avatarKey)
+    }
+
+    override suspend fun resetAvatar(userId: Long) {
+        val oldAvatarKey = pgPool.useConnection { it.updateAvatarKey(userId, null) }
+        if (oldAvatarKey != null) {
+            removeFile(Path(AVATAR_DIR, oldAvatarKey).toString(), mustExist = false)
+        }
+    }
+
     override suspend fun updatePassword(
         userId: Long,
         newPasswordHash: String,
@@ -223,6 +281,8 @@ private class AuthRepositoryImpl(
         pgPool.useConnection { it.deletePasskeyCredential(credentialId, userId) }
 }
 
+private const val AVATAR_DIR = "./data/avatars/"
+
 private fun AuthUserRow.toDomain() = AuthAccount(
     id = id,
     username = username,
@@ -231,6 +291,7 @@ private fun AuthUserRow.toDomain() = AuthAccount(
     status = status,
     email = email,
     emailVerified = emailVerified,
+    avatarKey = avatarKey,
 )
 
 private fun PasskeyCredentialEntity.toDomain() = PasskeyCredential(

@@ -149,6 +149,18 @@ WHERE s.expires_at > NOW()
     """.trimIndent()
 )
 
+val migration_8 = Migration(
+    version = 8,
+    name = "add_user_avatar_key",
+    sql = """
+ALTER TABLE users ADD COLUMN avatar_key TEXT;
+
+CREATE OR REPLACE VIEW user_profiles AS
+SELECT id, username, nickname, avatar_key
+FROM users;
+    """.trimIndent()
+)
+
 val migrations = listOf(
     migration_1,
     migration_2,
@@ -157,4 +169,5 @@ val migrations = listOf(
     migration_5,
     migration_6,
     migration_7,
+    migration_8,
 )

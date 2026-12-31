@@ -16,6 +16,7 @@ fun TagConsumer<*>.roomAsideMenu(
     nickname: String,
     username: String? = null,
     userId: Long? = null,
+    avatarUrl: String? = null,
 ) {
     sidebarHeader(title = "Kio Chat") {
         sidebarIconButton(ariaLabel = "加入聊天室") {
@@ -46,6 +47,7 @@ fun TagConsumer<*>.roomAsideMenu(
             nickname = nickname,
             username = username,
             userId = userId,
+            avatarUrl = avatarUrl,
             accountUrl = accountUrl,
             logoutUrl = logoutUrl,
         )

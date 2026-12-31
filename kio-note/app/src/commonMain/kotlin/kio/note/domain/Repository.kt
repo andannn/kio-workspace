@@ -182,68 +182,6 @@ fun encodeTableRowsJson(rows: List<List<String>>): String {
     return """{"rows":[$rowsJson]}"""
 }
 
-fun parseTableRows(textContent: String?): List<List<String>> {
-    val defaultRows = listOf(listOf("", ""), listOf("", ""))
-    if (textContent.isNullOrBlank()) return defaultRows
-
-    val rowsStart = textContent.indexOf('[', textContent.indexOf("\"rows\"").coerceAtLeast(0))
-    if (rowsStart == -1) return defaultRows
-
-    val parsed = mutableListOf<List<String>>()
-    var currentRow: MutableList<String>? = null
-    var i = rowsStart + 1
-    val len = textContent.length
-
-    while (i < len) {
-        when (val ch = textContent[i]) {
-            '[' -> {
-                currentRow = mutableListOf()
-                i++
-            }
-            ']' -> {
-                if (currentRow != null) {
-                    parsed.add(currentRow)
-                    currentRow = null
-                    i++
-                } else {
-                    break
-                }
-            }
-            '"' -> {
-                i++
-                val sb = StringBuilder()
-                while (i < len) {
-                    val c = textContent[i]
-                    if (c == '\\' && i + 1 < len) {
-                        when (val esc = textContent[i + 1]) {
-                            'n' -> sb.append('\n')
-                            'r' -> sb.append('\r')
-                            't' -> sb.append('\t')
-                            '\\', '"', '/' -> sb.append(esc)
-                            'u' if i + 5 < len -> {
-                                textContent.substring(i + 2, i + 6).toIntOrNull(16)?.let { sb.append(it.toChar()) }
-                                i += 4
-                            }
-                            else -> sb.append(esc)
-                        }
-                        i += 2
-                    } else if (c == '"') {
-                        i++
-                        break
-                    } else {
-                        sb.append(c)
-                        i++
-                    }
-                }
-                currentRow?.add(sb.toString())
-            }
-            else -> i++
-        }
-    }
-
-    return parsed.takeIf { it.isNotEmpty() && it.first().isNotEmpty() } ?: defaultRows
-}
-
 fun Repository(pgPool: PgConnectionPool): Repository = RepositoryImpl(pgPool)
 
 interface Repository {
@@ -578,4 +516,66 @@ suspend fun saveImageAndRemoveOldIfNotNull(
     }
 
     return "/attachments/$fileName"
+}
+
+private fun parseTableRows(textContent: String?): List<List<String>> {
+    val defaultRows = listOf(listOf("", ""), listOf("", ""))
+    if (textContent.isNullOrBlank()) return defaultRows
+
+    val rowsStart = textContent.indexOf('[', textContent.indexOf("\"rows\"").coerceAtLeast(0))
+    if (rowsStart == -1) return defaultRows
+
+    val parsed = mutableListOf<List<String>>()
+    var currentRow: MutableList<String>? = null
+    var i = rowsStart + 1
+    val len = textContent.length
+
+    while (i < len) {
+        when (val ch = textContent[i]) {
+            '[' -> {
+                currentRow = mutableListOf()
+                i++
+            }
+            ']' -> {
+                if (currentRow != null) {
+                    parsed.add(currentRow)
+                    currentRow = null
+                    i++
+                } else {
+                    break
+                }
+            }
+            '"' -> {
+                i++
+                val sb = StringBuilder()
+                while (i < len) {
+                    val c = textContent[i]
+                    if (c == '\\' && i + 1 < len) {
+                        when (val esc = textContent[i + 1]) {
+                            'n' -> sb.append('\n')
+                            'r' -> sb.append('\r')
+                            't' -> sb.append('\t')
+                            '\\', '"', '/' -> sb.append(esc)
+                            'u' if i + 5 < len -> {
+                                textContent.substring(i + 2, i + 6).toIntOrNull(16)?.let { sb.append(it.toChar()) }
+                                i += 4
+                            }
+                            else -> sb.append(esc)
+                        }
+                        i += 2
+                    } else if (c == '"') {
+                        i++
+                        break
+                    } else {
+                        sb.append(c)
+                        i++
+                    }
+                }
+                currentRow?.add(sb.toString())
+            }
+            else -> i++
+        }
+    }
+
+    return parsed.takeIf { it.isNotEmpty() && it.first().isNotEmpty() } ?: defaultRows
 }

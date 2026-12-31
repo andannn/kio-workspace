@@ -182,3 +182,46 @@ window.registerPasskey = async function() {
         if (addBtn) addBtn.disabled = false;
     }
 };
+
+let activeAvatarPreviewUrl = null;
+
+document.addEventListener("change", (event) => {
+    const input = event.target;
+    if (!input || input.id !== "avatar") return;
+
+    const file = input.files && input.files[0];
+    if (!file) return;
+
+    if (activeAvatarPreviewUrl) {
+        URL.revokeObjectURL(activeAvatarPreviewUrl);
+    }
+    const url = URL.createObjectURL(file);
+    activeAvatarPreviewUrl = url;
+
+    const wrap = document.getElementById("avatar-preview-wrap");
+    if (wrap) {
+        let img = wrap.querySelector("img");
+        if (!img) {
+            img = document.createElement("img");
+            img.className = "settings-avatar-preview user-avatar-image";
+            img.alt = "头像预览";
+            wrap.replaceChildren(img);
+        }
+        img.src = url;
+    }
+
+    const hint = document.getElementById("avatar-file-name");
+    if (hint) {
+        hint.textContent = file.name;
+    }
+
+    const submitBtn = document.getElementById("avatar-submit-btn");
+    if (submitBtn) {
+        submitBtn.disabled = false;
+    }
+
+    const err = document.getElementById("avatar-error");
+    if (err) {
+        err.textContent = "";
+    }
+});

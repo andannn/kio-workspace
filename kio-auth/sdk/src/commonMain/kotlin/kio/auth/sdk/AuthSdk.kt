@@ -15,7 +15,11 @@ data class UserProfile(
     val userId: Long,
     val username: String,
     val nickname: String = username,
-)
+    val avatarKey: String? = null,
+) {
+    fun avatarUrl(authBaseUrl: String): String? =
+        avatarKey?.let { "${authBaseUrl.trimEnd('/')}/avatars/$it" }
+}
 
 data class AuthConfig(
     val authBaseUrl: String,

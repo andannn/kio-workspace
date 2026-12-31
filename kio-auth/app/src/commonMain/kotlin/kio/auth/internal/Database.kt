@@ -36,6 +36,8 @@ internal data class AuthUserRow(
     val email: PgText? = null,
     @SerialName("email_verified")
     val emailVerified: PgBool = false,
+    @SerialName("avatar_key")
+    val avatarKey: PgText? = null,
 )
 
 @Serializable
@@ -64,7 +66,7 @@ internal suspend fun PgConnection.createUser(username: String, passwordHash: Str
         INSERT INTO users (username, password_hash, nickname)
         VALUES ($1, $2, $3)
         ON CONFLICT (username) DO NOTHING
-        RETURNING id, username, nickname, password_hash, status, email, email_verified
+        RETURNING id, username, nickname, password_hash, status, email, email_verified, avatar_key
         """.trimIndent()
     ) {
         param(username, PostgresTextSerializer)
@@ -76,7 +78,7 @@ internal suspend fun PgConnection.createUser(username: String, passwordHash: Str
 internal suspend fun PgConnection.findUserByUsername(username: String): AuthUserRow? {
     return query<AuthUserRow>(
         """
-        SELECT id, username, nickname, password_hash, status, email, email_verified
+        SELECT id, username, nickname, password_hash, status, email, email_verified, avatar_key
         FROM users
         WHERE username = $1
         LIMIT 1
@@ -89,7 +91,7 @@ internal suspend fun PgConnection.findUserByUsername(username: String): AuthUser
 internal suspend fun PgConnection.findUserByVerifiedEmail(email: String): AuthUserRow? {
     return query<AuthUserRow>(
         """
-        SELECT id, username, nickname, password_hash, status, email, email_verified
+        SELECT id, username, nickname, password_hash, status, email, email_verified, avatar_key
         FROM users
         WHERE LOWER(email) = LOWER($1)
           AND email_verified = TRUE
@@ -148,7 +150,7 @@ suspend fun PgConnection.deleteSession(sessionId: String) {
 internal suspend fun PgConnection.findUserById(userId: Long): AuthUserRow? {
     return query<AuthUserRow>(
         """
-        SELECT id, username, nickname, password_hash, status, email, email_verified
+        SELECT id, username, nickname, password_hash, status, email, email_verified, avatar_key
         FROM users
         WHERE id = $1
         LIMIT 1
@@ -383,6 +385,25 @@ suspend fun PgConnection.updateNickname(userId: Long, nickname: String) {
         param(userId, PostgresInt8Serializer)
         param(nickname, PostgresTextSerializer)
     }
+}
+
+internal suspend fun PgConnection.updateAvatarKey(userId: Long, avatarKey: String?): String? {
+    @Serializable
+    class OldAvatarRow(@SerialName("avatar_key") val avatarKey: PgText? = null)
+
+    return query<OldAvatarRow>(
+        """
+        UPDATE users u
+        SET avatar_key = $2,
+            updated_at = NOW()
+        FROM (SELECT avatar_key FROM users WHERE id = $1) old
+        WHERE u.id = $1
+        RETURNING old.avatar_key
+        """.trimIndent()
+    ) {
+        param(userId, PostgresInt8Serializer)
+        param(avatarKey, PostgresTextSerializer.nullable)
+    }.firstOrNull()?.avatarKey
 }
 
 suspend fun PgConnection.updatePassword(

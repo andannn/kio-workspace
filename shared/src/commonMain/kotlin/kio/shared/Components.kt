@@ -59,8 +59,13 @@ fun TagConsumer<*>.appDialog(
 fun TagConsumer<*>.userAvatar(
     name: String,
     key: Any? = null,
+    avatarUrl: String? = null,
     classes: String = "sidebar-account-avatar",
 ) {
+    if (!avatarUrl.isNullOrBlank()) {
+        img(src = avatarUrl, alt = name, classes = "$classes user-avatar-image")
+        return
+    }
     val avatar = defaultUserAvatar(name = name, key = key)
     span(classes = classes) {
         attributes["aria-hidden"] = "true"
@@ -73,6 +78,7 @@ fun TagConsumer<*>.sidebarAccountMenu(
     nickname: String,
     username: String? = null,
     userId: Long? = null,
+    avatarUrl: String? = null,
     accountUrl: String? = null,
     logoutUrl: String,
 ) {
@@ -85,6 +91,7 @@ fun TagConsumer<*>.sidebarAccountMenu(
             userAvatar(
                 name = displayName,
                 key = userId ?: username ?: displayName,
+                avatarUrl = avatarUrl,
                 classes = "sidebar-account-avatar",
             )
             div(classes = "sidebar-account-meta") {

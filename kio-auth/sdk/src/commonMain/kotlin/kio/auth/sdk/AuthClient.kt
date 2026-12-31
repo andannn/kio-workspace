@@ -34,6 +34,8 @@ private data class UserProfileRow(
     val username: PgText,
     @SerialName("nickname")
     val nickname: PgText,
+    @SerialName("avatar_key")
+    val avatarKey: PgText? = null,
 )
 
 private class DbAuthClient(
@@ -65,7 +67,7 @@ private class DbAuthClient(
         val row = pgPool.useConnection { conn ->
             conn.query<UserProfileRow>(
                 """
-                SELECT id, username, nickname
+                SELECT id, username, nickname, avatar_key
                 FROM ${DbSchema.AUTH.schemaName}.user_profiles
                 WHERE id = $1
                 LIMIT 1
@@ -79,6 +81,7 @@ private class DbAuthClient(
             userId = row.id,
             username = row.username,
             nickname = row.nickname,
+            avatarKey = row.avatarKey,
         )
     }
 }

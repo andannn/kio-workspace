@@ -53,6 +53,7 @@ suspend fun CallContext.noteMainPage(noteId: Long? = null) {
                     nickname = profile?.nickname.orEmpty(),
                     username = profile?.username,
                     userId = authUser.userId,
+                    avatarUrl = profile?.avatarUrl(authConfig.authBaseUrl),
                 )
             }
 

@@ -38,6 +38,7 @@ suspend fun CallContext.chatMainPage(roomId: Long? = null) {
                     nickname = profile?.nickname.orEmpty(),
                     username = profile?.username,
                     userId = authUser.userId,
+                    avatarUrl = profile?.avatarUrl(authConfig.authBaseUrl),
                 )
             }
             main(classes = "chat-layout") {

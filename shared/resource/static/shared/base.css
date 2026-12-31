@@ -448,6 +448,11 @@ body {
     font-weight: 600;
 }
 
+.user-avatar-image {
+    object-fit: cover;
+    display: block;
+}
+
 .sidebar-account-meta {
     min-width: 0;
     flex: 1;
