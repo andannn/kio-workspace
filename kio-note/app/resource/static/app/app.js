@@ -61,43 +61,50 @@ function getBlockInput(block) {
     )
 }
 
-function focusBlock(block, cursorPosition = null) {
-    let input = getBlockInput(block)
-
+function focusInput(input, cursorPosition = null) {
     if (!input) {
-        return
+        return false
     }
 
     input.focus()
 
     if (!(input instanceof HTMLTextAreaElement)) {
-        return
+        return true
     }
 
     if (cursorPosition === 'start') {
         input.selectionStart = 0
         input.selectionEnd = 0
-    }
-
-    if (cursorPosition === 'end') {
+    } else if (cursorPosition === 'end') {
         const end = input.value.length
 
         input.selectionStart = end
         input.selectionEnd = end
     }
+
+    return true
+}
+
+function focusBlock(block, cursorPosition = null) {
+    return focusInput(getBlockInput(block), cursorPosition)
 }
 
 function focusPreviousBlock(element) {
     const currentBlock = getBlockContainer(element)
 
     if (!currentBlock) {
-        return
+        return false
     }
 
-    focusBlock(
-        currentBlock.previousElementSibling,
-        'end'
-    )
+    if (currentBlock.previousElementSibling) {
+        return focusBlock(
+            currentBlock.previousElementSibling,
+            'end'
+        )
+    }
+
+    const titleInput = currentBlock.closest('.note-document')?.querySelector('.note-title')
+    return focusInput(titleInput, 'end')
 }
 
 function focusNextBlock(element) {
@@ -171,6 +178,15 @@ function handleTitleKeyDown(event, input) {
                 swap: 'afterbegin',
             }
         )
+        return
+    }
+
+    if (event.key === 'ArrowDown' && input.selectionStart === input.value.length) {
+        const firstBlock = input.closest('.note-document')?.querySelector('.note-blocks .note-block')
+        if (firstBlock) {
+            event.preventDefault()
+            focusBlock(firstBlock, 'start')
+        }
     }
 }
 
@@ -304,9 +320,8 @@ function handleCommonTextKeyDown(event, input) {
     }
 
     if (event.key === 'ArrowUp' && input.selectionStart === 0) {
-        if (currentBlock?.previousElementSibling) {
+        if (focusPreviousBlock(input)) {
             event.preventDefault()
-            focusPreviousBlock(input)
         }
         return
     }
@@ -357,9 +372,10 @@ function handleNonTextBlockKeyDown(event, input) {
     if (event.key === 'Enter') {
         event.preventDefault()
         addTextBlockAfter(input, noteId, blockId)
-    } else if (event.key === 'ArrowUp' && currentBlock?.previousElementSibling) {
-        event.preventDefault()
-        focusPreviousBlock(input)
+    } else if (event.key === 'ArrowUp') {
+        if (focusPreviousBlock(input)) {
+            event.preventDefault()
+        }
     } else if (event.key === 'ArrowDown' && currentBlock?.nextElementSibling) {
         event.preventDefault()
         focusNextBlock(input)
