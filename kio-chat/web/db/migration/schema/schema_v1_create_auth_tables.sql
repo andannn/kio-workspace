@@ -18,45 +18,52 @@ SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
 
+--
+-- Name: chat; Type: SCHEMA; Schema: -; Owner: -
+--
+
+CREATE SCHEMA chat;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
 
 --
--- Name: sessions; Type: TABLE; Schema: public; Owner: -
+-- Name: sessions; Type: TABLE; Schema: chat; Owner: -
 --
 
-CREATE TABLE public.sessions (
+CREATE TABLE chat.sessions (
     id text NOT NULL,
     user_id bigint NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.sessions ALTER COLUMN id SET (pg_attver=45018768);
-ALTER TABLE ONLY public.sessions ALTER COLUMN user_id SET (pg_attver=45018768);
-ALTER TABLE ONLY public.sessions ALTER COLUMN create_at SET (pg_attver=45018768);
+ALTER TABLE ONLY chat.sessions ALTER COLUMN id SET (pg_attver=56992680);
+ALTER TABLE ONLY chat.sessions ALTER COLUMN user_id SET (pg_attver=56992680);
+ALTER TABLE ONLY chat.sessions ALTER COLUMN create_at SET (pg_attver=56992680);
 
 
 --
--- Name: users; Type: TABLE; Schema: public; Owner: -
+-- Name: users; Type: TABLE; Schema: chat; Owner: -
 --
 
-CREATE TABLE public.users (
+CREATE TABLE chat.users (
     id bigint NOT NULL,
     username text NOT NULL,
     password_hash text NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.users ALTER COLUMN id SET (pg_attver=45001128);
-ALTER TABLE ONLY public.users ALTER COLUMN username SET (pg_attver=45001128);
-ALTER TABLE ONLY public.users ALTER COLUMN password_hash SET (pg_attver=45001128);
-ALTER TABLE ONLY public.users ALTER COLUMN create_at SET (pg_attver=45001128);
+ALTER TABLE ONLY chat.users ALTER COLUMN id SET (pg_attver=56974480);
+ALTER TABLE ONLY chat.users ALTER COLUMN username SET (pg_attver=56974480);
+ALTER TABLE ONLY chat.users ALTER COLUMN password_hash SET (pg_attver=56974480);
+ALTER TABLE ONLY chat.users ALTER COLUMN create_at SET (pg_attver=56974480);
 
 
 --
--- Name: users_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: users_id_seq; Type: SEQUENCE; Schema: chat; Owner: -
 --
 
-CREATE SEQUENCE public.users_id_seq
+CREATE SEQUENCE chat.users_id_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -65,49 +72,49 @@ CREATE SEQUENCE public.users_id_seq
 
 
 --
--- Name: users_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: users_id_seq; Type: SEQUENCE OWNED BY; Schema: chat; Owner: -
 --
 
-ALTER SEQUENCE public.users_id_seq OWNED BY public.users.id;
-
-
---
--- Name: users id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_id_seq'::regclass);
+ALTER SEQUENCE chat.users_id_seq OWNED BY chat.users.id;
 
 
 --
--- Name: sessions sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: users id; Type: DEFAULT; Schema: chat; Owner: -
 --
 
-ALTER TABLE ONLY public.sessions
+ALTER TABLE ONLY chat.users ALTER COLUMN id SET DEFAULT nextval('chat.users_id_seq'::regclass);
+
+
+--
+-- Name: sessions sessions_pkey; Type: CONSTRAINT; Schema: chat; Owner: -
+--
+
+ALTER TABLE ONLY chat.sessions
     ADD CONSTRAINT sessions_pkey PRIMARY KEY (id);
 
 
 --
--- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: users users_pkey; Type: CONSTRAINT; Schema: chat; Owner: -
 --
 
-ALTER TABLE ONLY public.users
+ALTER TABLE ONLY chat.users
     ADD CONSTRAINT users_pkey PRIMARY KEY (id);
 
 
 --
--- Name: users users_username_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: users users_username_key; Type: CONSTRAINT; Schema: chat; Owner: -
 --
 
-ALTER TABLE ONLY public.users
+ALTER TABLE ONLY chat.users
     ADD CONSTRAINT users_username_key UNIQUE (username);
 
 
 --
--- Name: sessions sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: sessions sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: chat; Owner: -
 --
 
-ALTER TABLE ONLY public.sessions
-    ADD CONSTRAINT sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+ALTER TABLE ONLY chat.sessions
+    ADD CONSTRAINT sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES chat.users(id) ON DELETE CASCADE;
 
 
 --

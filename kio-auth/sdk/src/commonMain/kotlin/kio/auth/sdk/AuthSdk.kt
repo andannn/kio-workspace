@@ -1,7 +1,5 @@
 package kio.auth.sdk
 
-import kio.shared.KIO_AUTH_HOST
-import kio.shared.KIO_AUTH_INTERNAL_PORT
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.serialization.Serializable
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -17,8 +15,6 @@ data class AuthUser(
 data class AuthConfig(
     val authBaseUrl: String,
     val serviceBaseUrl: String,
-    val verifyHost: String = KIO_AUTH_HOST,
-    val verifyPort: Int = KIO_AUTH_INTERNAL_PORT,
     val cookieName: String = "session",
 )
 

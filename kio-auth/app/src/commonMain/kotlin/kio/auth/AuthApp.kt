@@ -20,30 +20,17 @@ import kio.http.staticResource
 import kio.tls.pem
 import kio.tls.withServerTls
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
 
 private val DATA_SOURCE = CURRENT_DATA_SOURCE
 
 suspend fun CoroutineScope.authApp(
     publicSocket: ServerSocket,
-    internalSocket: ServerSocket,
     env: AuthEnv = loadAuthEnv(),
-) = coroutineScope {
+) {
     val pool = createPgPool(env.db, maxConnections = 5, schema = DbSchema.AUTH)
     val repo = AuthRepository(pool)
     val emailSender = EmailVerificationSender(DATA_SOURCE, repo, env.smtp)
-
-    launch {
-        httpServer(serverSocket = internalSocket) {
-            context(repo) {
-                inject(CallId { Uuid.random().toString() }, DefaultExceptionHandler) {
-                    authInternalRoutes()
-                }
-            }
-        }
-    }
 
     setupServer(
         dataSource = DATA_SOURCE,

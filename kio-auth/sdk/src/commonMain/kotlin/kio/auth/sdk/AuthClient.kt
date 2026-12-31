@@ -1,65 +1,57 @@
 package kio.auth.sdk
 
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.encodeURLParameter
-import kio.async.io.asAsyncConnection
-import kio.async.io.buffered
-import kio.async.io.connectFirstAvailable
-import kio.async.io.resolveDns
-import kio.http.client.HttpClientConnection
-import kio.http.client.HttpClientConnectionPool
-import kio.http.client.asHttp1ClientConnection
-import kio.http.client.get
-import kio.http.client.useConnection
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.serialization.json.Json
-import kotlin.time.Duration.Companion.seconds
-
-private const val DEFAULT_AUTH_POOL_CAPACITY = 8
-private val DEFAULT_AUTH_POOL_MAX_IDLE_TIME = 30.seconds
+import kio.postgres.conn.PgConnectionPool
+import kio.postgres.conn.param
+import kio.postgres.conn.query
+import kio.postgres.conn.useConnection
+import kio.postgres.types.PgInt8
+import kio.postgres.types.PgText
+import kio.postgres.types.PostgresTextSerializer
+import kio.shared.DbSchema
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 interface AuthClient {
     suspend fun getSessionUser(sessionId: String): AuthUser?
 }
 
-fun AuthClient(
-    config: AuthConfig,
-    poolCapacity: Int = DEFAULT_AUTH_POOL_CAPACITY,
-): AuthClient = AuthClient(poolCapacity = poolCapacity) {
-    val addresses = resolveDns(config.verifyHost, config.verifyPort).getOrThrow()
-    val socket = connectFirstAvailable(addresses).getOrThrow()
-    socket.asAsyncConnection()
-        .buffered()
-        .asHttp1ClientConnection(hostHeader = "${config.verifyHost}:${config.verifyPort}")
-}
+fun AuthClient(pgPool: PgConnectionPool): AuthClient = DbAuthClient(pgPool)
 
-internal fun AuthClient(
-    poolCapacity: Int = DEFAULT_AUTH_POOL_CAPACITY,
-    connect: suspend () -> HttpClientConnection,
-): AuthClient = PooledAuthClient(
-    pool = CoroutineScope(SupervisorJob()).HttpClientConnectionPool(
-        capacity = poolCapacity,
-        maxIdleTime = DEFAULT_AUTH_POOL_MAX_IDLE_TIME,
-        newConnection = { connect() },
-    ),
+@Serializable
+private data class ActiveSessionRow(
+    @SerialName("user_id")
+    val userId: PgInt8,
+    @SerialName("username")
+    val username: PgText,
+    @SerialName("nickname")
+    val nickname: PgText,
 )
 
-private class PooledAuthClient(
-    private val pool: HttpClientConnectionPool,
+private class DbAuthClient(
+    private val pgPool: PgConnectionPool,
 ) : AuthClient {
 
     override suspend fun getSessionUser(sessionId: String): AuthUser? {
         if (sessionId.isBlank()) return null
 
-        val uri = "/internal/session?id=${sessionId.encodeURLParameter()}"
-        val (status, body) = pool.useConnection { conn ->
-            val response = conn.get(uri)
-            response.status to response.readText()
-        }
-        if (status != HttpStatusCode.OK.value) return null
-        return sessionJson.decodeFromString<AuthUser>(body)
+        val row = pgPool.useConnection { conn ->
+            conn.query<ActiveSessionRow>(
+                """
+                SELECT user_id, username, nickname
+                FROM ${DbSchema.AUTH.schemaName}.active_sessions
+                WHERE session_id = $1
+                LIMIT 1
+                """.trimIndent()
+            ) {
+                param(sessionId, PostgresTextSerializer)
+            }.firstOrNull()
+        } ?: return null
+
+        return AuthUser(
+            userId = row.userId,
+            username = row.username,
+            nickname = row.nickname,
+        )
     }
 }
-
-private val sessionJson = Json { ignoreUnknownKeys = true }

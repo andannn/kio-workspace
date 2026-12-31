@@ -34,8 +34,7 @@ private val DATA_SOURCE = CURRENT_DATA_SOURCE
 suspend fun CoroutineScope.chatApp(serverSocket: ServerSocket) {
     val env = loadEnv()
     val authConfig = loadChatAuthConfig(DATA_SOURCE)
-    val client = AuthClient(authConfig)
-    setupServer(dataSource = DATA_SOURCE, serverSocket, env) { repo ->
+    setupServer(dataSource = DATA_SOURCE, serverSocket, env) { repo, client ->
         context(repo, authConfig, client) {
             inject(
                 CallId { Uuid.random().toString() },
@@ -94,18 +93,19 @@ suspend fun CoroutineScope.chatApp(serverSocket: ServerSocket) {
 private suspend fun CoroutineScope.setupServer(
     dataSource: DataSourceType,
     serverSocket: ServerSocket, env: Env,
-    block: suspend Route.(Repository) -> Unit
+    block: suspend Route.(Repository, AuthClient) -> Unit
 ) {
     when (dataSource) {
         DataSourceType.LOCAL_DB -> {
             val pool = createPgPool(env.db, schema = DbSchema.CHAT)
             try {
                 val repo = Repository(pool)
+                val authClient = AuthClient(pool)
                 val watchJob = with (repo) { startWatchingMessageEvent() }
                 httpServer(
                     serverSocket = serverSocket,
                     loggingBackEnd = AsyncLoggingBackEnd(this, enableTrace = true),
-                ) { block(repo) }
+                ) { block(repo, authClient) }
                 watchJob.join()
             } finally {
                 withContext(kotlinx.coroutines.NonCancellable) { pool.close() }
@@ -116,6 +116,7 @@ private suspend fun CoroutineScope.setupServer(
             val pool = createPgPool(env.db, schema = DbSchema.CHAT)
             try {
                 val repo = Repository(pool)
+                val authClient = AuthClient(pool)
                 val watchJob = with (repo) { startWatchingMessageEvent() }
                 httpServer(
                     serverSocket = serverSocket,
@@ -127,7 +128,7 @@ private suspend fun CoroutineScope.setupServer(
                             supportAlpnProtocols = listOf("h2", "http/1.1")
                         )
                     },
-                ) { block(repo) }
+                ) { block(repo, authClient) }
                 watchJob.join()
             } finally {
                 withContext(kotlinx.coroutines.NonCancellable) { pool.close() }

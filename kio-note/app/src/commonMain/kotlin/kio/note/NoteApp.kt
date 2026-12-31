@@ -30,9 +30,8 @@ private val DATA_SOURCE = CURRENT_DATA_SOURCE
 suspend fun CoroutineScope.noteApp(serverSocket: ServerSocket) {
     val env = loadEnv()
     val authConfig = loadNoteAuthConfig(DATA_SOURCE)
-    val client = AuthClient(authConfig)
 
-    setupServer(dataSource = DATA_SOURCE, serverSocket, env) { repo ->
+    setupServer(dataSource = DATA_SOURCE, serverSocket, env) { repo, client ->
         context(repo, authConfig, client) {
             inject(
                 CallId { Uuid.random().toString() },
@@ -68,18 +67,22 @@ suspend fun CoroutineScope.noteApp(serverSocket: ServerSocket) {
 private suspend fun CoroutineScope.setupServer(
     dataSource: DataSourceType,
     serverSocket: ServerSocket, env: Env,
-    block: suspend Route.(repo: Repository) -> Unit
+    block: suspend Route.(repo: Repository, client: AuthClient) -> Unit
 ) {
     when (dataSource) {
         DataSourceType.LOCAL_DB -> {
-            val repo = Repository(createPgPool(env.db, schema = DbSchema.NOTE))
+            val pool = createPgPool(env.db, schema = DbSchema.NOTE)
+            val repo = Repository(pool)
+            val authClient = AuthClient(pool)
             httpServer(serverSocket = serverSocket) {
-                block(repo)
+                block(repo, authClient)
             }
         }
 
         DataSourceType.PRODUCTION -> {
-            val repo = Repository(createPgPool(env.db, schema = DbSchema.NOTE))
+            val pool = createPgPool(env.db, schema = DbSchema.NOTE)
+            val repo = Repository(pool)
+            val authClient = AuthClient(pool)
             httpServer(
                 serverSocket = serverSocket,
                 loggingBackEnd = AsyncLoggingBackEnd(this, enableTrace = true),
@@ -91,7 +94,7 @@ private suspend fun CoroutineScope.setupServer(
                     )
                 },
             ) {
-                block(repo)
+                block(repo, authClient)
             }
         }
     }

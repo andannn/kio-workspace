@@ -116,10 +116,28 @@ FROM users;
     """.trimIndent()
 )
 
+val migration_6 = Migration(
+    version = 6,
+    name = "add_active_sessions_view",
+    sql = """
+CREATE OR REPLACE VIEW active_sessions AS
+SELECT
+    s.id AS session_id,
+    u.id AS user_id,
+    u.username,
+    u.nickname
+FROM sessions s
+JOIN users u ON u.id = s.user_id
+WHERE s.expires_at > NOW()
+  AND u.status = 'ACTIVE';
+    """.trimIndent()
+)
+
 val migrations = listOf(
     migration_1,
     migration_2,
     migration_3,
     migration_4,
     migration_5,
+    migration_6,
 )
