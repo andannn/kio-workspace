@@ -31,7 +31,6 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":shared"))
             implementation(project(":kio-auth:sdk"))
-            implementation(project(":kio-chat:domain"))
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kio.http)
             implementation(libs.kio.compression)

@@ -19,14 +19,7 @@ private data class AndroidApp(
     val sha256CertFingerprints: List<String>,
 )
 
-private val ANDROID_APPS = listOf(
-    AndroidApp(
-        packageName = "me.andannn.kio.chat",
-        sha256CertFingerprints = listOf(
-            "DE:CC:3A:18:27:FE:F4:5F:F2:97:8A:30:17:22:12:DF:31:A3:E8:E4:34:92:A1:D5:1E:F9:03:2B:0B:A8:43:4F",
-        ),
-    ),
-)
+private val ANDROID_APPS: List<AndroidApp> = emptyList()
 
 internal val passkeyOptionsJson = Json { encodeDefaults = true }
 

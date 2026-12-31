@@ -226,12 +226,6 @@ data class RoomMembersPage(
 )
 
 @Serializable
-data class AppVersion(
-    @SerialName("versionCode") val versionCode: Int,
-    @SerialName("versionName") val versionName: String,
-)
-
-@Serializable
 data class VoiceCallRequest(
     val wsSessionId: String,
     val message: VoiceCallMessage,

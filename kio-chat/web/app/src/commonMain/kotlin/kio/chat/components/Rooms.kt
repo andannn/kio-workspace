@@ -53,7 +53,6 @@ fun TagConsumer<*>.roomAsideMenu(
         )
         roomJoinRequestsButton()
         roomJoinRequestsDialog()
-        appSidebarFooterLink(href = "/download", label = "下载 Android 客户端")
     }
 }
 

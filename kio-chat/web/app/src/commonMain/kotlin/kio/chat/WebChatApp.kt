@@ -8,7 +8,6 @@ import kio.auth.sdk.AuthConfig
 import kio.auth.sdk.AuthSession
 import kio.auth.sdk.requireAuthUser
 import kio.chat.domain.Repository
-import kio.chat.page.chatDownloadPage
 import kio.chat.page.chatMainPage
 import kio.chat.util.Config
 import kio.chat.util.Env
@@ -40,16 +39,6 @@ suspend fun CoroutineScope.chatApp(serverSocket: ServerSocket) {
                 CallId { Uuid.random().toString() },
                 LoggerInterceptor()
             ) {
-                get("/download") { call -> call.chatDownloadPage() }
-
-                get("/app/version") { call ->
-                    call.respondText(
-                        Json.encodeToString(Config.ANDROID_APP_VERSION),
-                        contentType = ContentType.Application.Json,
-                        configHeaders = { append(HttpHeaders.CacheControl, "no-store") },
-                    )
-                }
-
                 inject(AuthSession(authConfig, client)) {
                     get("/") { call -> call.chatMainPage() }
                     roomRoute()
@@ -67,16 +56,6 @@ suspend fun CoroutineScope.chatApp(serverSocket: ServerSocket) {
                         }
                     )
                 }
-
-                staticResource(
-                    remotePath = "/downloads",
-                    basePackage = Config.APK_DOWNLOAD_DIRECTORY,
-                    index = null,
-                    configHeaders = {
-                        append(HttpHeaders.CacheControl, "no-cache")
-                        append(HttpHeaders.ContentDisposition, "attachment; filename=\"kio-chat.apk\"")
-                    },
-                )
 
                 staticResource(
                     remotePath = "/",

@@ -2,13 +2,6 @@ rootProject.name = "kio-workspace"
 
 pluginManagement {
     repositories {
-        google {
-            mavenContent {
-                includeGroupAndSubgroups("androidx")
-                includeGroupAndSubgroups("com.android")
-                includeGroupAndSubgroups("com.google")
-            }
-        }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -16,13 +9,6 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositories {
-        google {
-            mavenContent {
-                includeGroupAndSubgroups("androidx")
-                includeGroupAndSubgroups("com.android")
-                includeGroupAndSubgroups("com.google")
-            }
-        }
         mavenLocal()
         mavenCentral()
     }
@@ -39,8 +25,6 @@ include(":kio-auth:sdk")
 include(":kio-auth:app")
 include(":kio-auth:migration")
 
-include(":kio-chat:android")
 include(":kio-chat:web:app")
 include(":kio-chat:web:db:schema")
 include(":kio-chat:web:db:migration")
-include(":kio-chat:domain")
