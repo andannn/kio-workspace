@@ -11,7 +11,7 @@ import kotlinx.coroutines.withContext
 
 fun AuthSession(
     config: AuthConfig,
-    client: AuthClient = AuthClient(config),
+    client: AuthClient,
 ): CallInterceptor = CallInterceptor { call, proceed ->
     val sessionId = call.requestCookies()[config.cookieName]
     val user = if (sessionId.isNullOrBlank()) null else client.getSessionUser(sessionId)

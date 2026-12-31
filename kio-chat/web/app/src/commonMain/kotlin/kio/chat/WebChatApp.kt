@@ -3,6 +3,7 @@ package kio.chat
 import io.ktor.http.*
 import kio.async.io.ServerSocket
 import kio.async.io.getEnv
+import kio.auth.sdk.AuthClient
 import kio.auth.sdk.AuthConfig
 import kio.auth.sdk.AuthSession
 import kio.auth.sdk.requireAuthUser
@@ -32,9 +33,9 @@ private val DATA_SOURCE = CURRENT_DATA_SOURCE
 suspend fun CoroutineScope.chatApp(serverSocket: ServerSocket) {
     val env = loadEnv()
     val authConfig = loadChatAuthConfig(DATA_SOURCE)
-
+    val client = AuthClient(authConfig)
     setupServer(dataSource = DATA_SOURCE, serverSocket, env) { repo ->
-        context(repo, authConfig) {
+        context(repo, authConfig, client) {
             inject(
                 CallId { Uuid.random().toString() },
                 LoggerInterceptor()
@@ -49,7 +50,7 @@ suspend fun CoroutineScope.chatApp(serverSocket: ServerSocket) {
                     )
                 }
 
-                inject(AuthSession(authConfig), SyncUserInterceptor(repo)) {
+                inject(AuthSession(authConfig, client), SyncUserInterceptor(repo)) {
                     get("/") { call -> call.chatMainPage() }
                     roomRoute()
                     websocket("/events") { c -> c.handleObserveUserEvent() }

@@ -10,6 +10,7 @@ import kio.shared.KIO_NOTE_PORT
 import kio.shared.httpServer
 import kio.async.io.ServerSocket
 import kio.async.io.getEnv
+import kio.auth.sdk.AuthClient
 import kio.http.*
 import kio.logger.*
 import kio.note.domain.Repository
@@ -28,15 +29,16 @@ private val DATA_SOURCE = CURRENT_DATA_SOURCE
 suspend fun CoroutineScope.noteApp(serverSocket: ServerSocket) {
     val env = loadEnv()
     val authConfig = loadNoteAuthConfig(DATA_SOURCE)
+    val client = AuthClient(authConfig)
 
     setupServer(dataSource = DATA_SOURCE, serverSocket, env) { repo ->
-        context(repo, authConfig) {
+        context(repo, authConfig, client) {
             inject(
                 CallId { Uuid.random().toString() },
                 DefaultExceptionHandler,
                 LoggerInterceptor(),
             ) {
-                inject(AuthSession(authConfig)) {
+                inject(AuthSession(authConfig, client)) {
                     get("/") { call -> call.noteMainPage() }
 
                     notesRoute()
