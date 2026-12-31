@@ -52,6 +52,7 @@ suspend fun CallContext.noteMainPage(noteId: Long? = null) {
                     logoutUrl = "${authConfig.authBaseUrl.trimEnd('/')}/logout",
                     nickname = profile?.nickname.orEmpty(),
                     username = profile?.username,
+                    userId = authUser.userId,
                 )
             }
 

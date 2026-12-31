@@ -56,23 +56,37 @@ fun TagConsumer<*>.appDialog(
     }
 }
 
+fun TagConsumer<*>.userAvatar(
+    name: String,
+    key: Any? = null,
+    classes: String = "sidebar-account-avatar",
+) {
+    val avatar = defaultUserAvatar(name = name, key = key)
+    span(classes = classes) {
+        attributes["aria-hidden"] = "true"
+        attributes["style"] = "background-color: ${avatar.backgroundColorHex}; color: #ffffff;"
+        +avatar.initial
+    }
+}
+
 fun TagConsumer<*>.sidebarAccountMenu(
     nickname: String,
     username: String? = null,
+    userId: Long? = null,
     accountUrl: String? = null,
     logoutUrl: String,
 ) {
     val displayName = nickname.ifBlank { username.orEmpty() }
-    val avatarText = displayName.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
     dropdownMenu(
         menuClasses = "menu sidebar-account-menu",
         triggerClasses = "sidebar-account",
         trigger = {
             attributes["aria-label"] = "账号菜单"
-            span(classes = "sidebar-account-avatar") {
-                attributes["aria-hidden"] = "true"
-                +avatarText
-            }
+            userAvatar(
+                name = displayName,
+                key = userId ?: username ?: displayName,
+                classes = "sidebar-account-avatar",
+            )
             div(classes = "sidebar-account-meta") {
                 span(classes = "sidebar-account-name") {
                     +displayName

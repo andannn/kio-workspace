@@ -42,13 +42,13 @@ CREATE TABLE note.note_blocks (
     image_url text,
     checked boolean DEFAULT false NOT NULL
 );
-ALTER TABLE ONLY note.note_blocks ALTER COLUMN id SET (pg_attver=56536944);
-ALTER TABLE ONLY note.note_blocks ALTER COLUMN note_id SET (pg_attver=56536944);
-ALTER TABLE ONLY note.note_blocks ALTER COLUMN type SET (pg_attver=56536944);
-ALTER TABLE ONLY note.note_blocks ALTER COLUMN sort_order SET (pg_attver=56536944);
-ALTER TABLE ONLY note.note_blocks ALTER COLUMN text_content SET (pg_attver=56536944);
-ALTER TABLE ONLY note.note_blocks ALTER COLUMN image_url SET (pg_attver=56536944);
-ALTER TABLE ONLY note.note_blocks ALTER COLUMN checked SET (pg_attver=56617088);
+ALTER TABLE ONLY note.note_blocks ALTER COLUMN id SET (pg_attver=31119136);
+ALTER TABLE ONLY note.note_blocks ALTER COLUMN note_id SET (pg_attver=31119136);
+ALTER TABLE ONLY note.note_blocks ALTER COLUMN type SET (pg_attver=31119136);
+ALTER TABLE ONLY note.note_blocks ALTER COLUMN sort_order SET (pg_attver=31119136);
+ALTER TABLE ONLY note.note_blocks ALTER COLUMN text_content SET (pg_attver=31119136);
+ALTER TABLE ONLY note.note_blocks ALTER COLUMN image_url SET (pg_attver=31119136);
+ALTER TABLE ONLY note.note_blocks ALTER COLUMN checked SET (pg_attver=31199376);
 
 
 --
@@ -81,11 +81,11 @@ CREATE TABLE note.notes (
     update_at timestamp with time zone DEFAULT now() NOT NULL,
     user_id bigint NOT NULL
 );
-ALTER TABLE ONLY note.notes ALTER COLUMN id SET (pg_attver=56516704);
-ALTER TABLE ONLY note.notes ALTER COLUMN title SET (pg_attver=56516704);
-ALTER TABLE ONLY note.notes ALTER COLUMN create_at SET (pg_attver=56516704);
-ALTER TABLE ONLY note.notes ALTER COLUMN update_at SET (pg_attver=56516704);
-ALTER TABLE ONLY note.notes ALTER COLUMN user_id SET (pg_attver=56606280);
+ALTER TABLE ONLY note.notes ALTER COLUMN id SET (pg_attver=31099160);
+ALTER TABLE ONLY note.notes ALTER COLUMN title SET (pg_attver=31099160);
+ALTER TABLE ONLY note.notes ALTER COLUMN create_at SET (pg_attver=31099160);
+ALTER TABLE ONLY note.notes ALTER COLUMN update_at SET (pg_attver=31099160);
+ALTER TABLE ONLY note.notes ALTER COLUMN user_id SET (pg_attver=31188584);
 
 
 --
@@ -116,9 +116,9 @@ CREATE TABLE note.sessions (
     user_id bigint NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY note.sessions ALTER COLUMN id SET (pg_attver=56585184);
-ALTER TABLE ONLY note.sessions ALTER COLUMN user_id SET (pg_attver=56585184);
-ALTER TABLE ONLY note.sessions ALTER COLUMN create_at SET (pg_attver=56585184);
+ALTER TABLE ONLY note.sessions ALTER COLUMN id SET (pg_attver=31167592);
+ALTER TABLE ONLY note.sessions ALTER COLUMN user_id SET (pg_attver=31167592);
+ALTER TABLE ONLY note.sessions ALTER COLUMN create_at SET (pg_attver=31167592);
 
 
 --
@@ -131,10 +131,10 @@ CREATE TABLE note.users (
     password_hash text NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY note.users ALTER COLUMN id SET (pg_attver=56567472);
-ALTER TABLE ONLY note.users ALTER COLUMN username SET (pg_attver=56567472);
-ALTER TABLE ONLY note.users ALTER COLUMN password_hash SET (pg_attver=56567472);
-ALTER TABLE ONLY note.users ALTER COLUMN create_at SET (pg_attver=56567472);
+ALTER TABLE ONLY note.users ALTER COLUMN id SET (pg_attver=31149840);
+ALTER TABLE ONLY note.users ALTER COLUMN username SET (pg_attver=31149840);
+ALTER TABLE ONLY note.users ALTER COLUMN password_hash SET (pg_attver=31149840);
+ALTER TABLE ONLY note.users ALTER COLUMN create_at SET (pg_attver=31149840);
 
 
 --

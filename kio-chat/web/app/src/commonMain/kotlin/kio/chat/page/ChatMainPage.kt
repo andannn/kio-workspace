@@ -37,6 +37,7 @@ suspend fun CallContext.chatMainPage(roomId: Long? = null) {
                     logoutUrl = "${authConfig.authBaseUrl.trimEnd('/')}/logout",
                     nickname = profile?.nickname.orEmpty(),
                     username = profile?.username,
+                    userId = authUser.userId,
                 )
             }
             main(classes = "chat-layout") {
