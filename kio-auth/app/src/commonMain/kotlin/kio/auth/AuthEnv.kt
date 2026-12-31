@@ -16,7 +16,7 @@ data class AuthEnv(
 )
 
 fun loadAuthEnv(dataSource: DataSourceType = CURRENT_DATA_SOURCE): AuthEnv = AuthEnv(
-    db = loadDbEnv(defaultDatabase = "kio_auth"),
+    db = loadDbEnv(),
     cookieDomain = getEnv("AUTH_COOKIE_DOMAIN")?.takeIf { it.isNotBlank() },
     tlsCert = getEnv("TLS_CERT") ?: "",
     tlsKey = getEnv("TLS_KEY") ?: "",

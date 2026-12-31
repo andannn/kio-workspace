@@ -3,6 +3,7 @@ package kio.chat
 import io.ktor.http.*
 import kio.async.io.ServerSocket
 import kio.async.io.getEnv
+import kio.auth.sdk.AuthClient
 import kio.auth.sdk.AuthConfig
 import kio.auth.sdk.AuthSession
 import kio.auth.sdk.requireAuthUser
@@ -15,6 +16,7 @@ import kio.http.*
 import kio.logger.*
 import kio.shared.CURRENT_DATA_SOURCE
 import kio.shared.DataSourceType
+import kio.shared.DbSchema
 import kio.shared.KIO_AUTH_PUBLIC_PORT
 import kio.shared.KIO_CHAT_PORT
 import kio.shared.createPgPool
@@ -32,9 +34,9 @@ private val DATA_SOURCE = CURRENT_DATA_SOURCE
 suspend fun CoroutineScope.chatApp(serverSocket: ServerSocket) {
     val env = loadEnv()
     val authConfig = loadChatAuthConfig(DATA_SOURCE)
-
+    val client = AuthClient(authConfig)
     setupServer(dataSource = DATA_SOURCE, serverSocket, env) { repo ->
-        context(repo, authConfig) {
+        context(repo, authConfig, client) {
             inject(
                 CallId { Uuid.random().toString() },
                 LoggerInterceptor()
@@ -49,7 +51,7 @@ suspend fun CoroutineScope.chatApp(serverSocket: ServerSocket) {
                     )
                 }
 
-                inject(AuthSession(authConfig), SyncUserInterceptor(repo)) {
+                inject(AuthSession(authConfig, client)) {
                     get("/") { call -> call.chatMainPage() }
                     roomRoute()
                     websocket("/events") { c -> c.handleObserveUserEvent() }
@@ -96,7 +98,7 @@ private suspend fun CoroutineScope.setupServer(
 ) {
     when (dataSource) {
         DataSourceType.LOCAL_DB -> {
-            val pool = createPgPool(env.db)
+            val pool = createPgPool(env.db, schema = DbSchema.CHAT)
             try {
                 val repo = Repository(pool)
                 val watchJob = with (repo) { startWatchingMessageEvent() }
@@ -111,7 +113,7 @@ private suspend fun CoroutineScope.setupServer(
         }
 
         DataSourceType.PRODUCTION -> {
-            val pool = createPgPool(env.db)
+            val pool = createPgPool(env.db, schema = DbSchema.CHAT)
             try {
                 val repo = Repository(pool)
                 val watchJob = with (repo) { startWatchingMessageEvent() }
@@ -146,21 +148,8 @@ private fun loadChatAuthConfig(dataSource: DataSourceType): AuthConfig = when (d
     )
 }
 
-private fun SyncUserInterceptor(repo: Repository): CallInterceptor {
-    val syncedUsers = mutableMapOf<Long, Pair<String, String>>()
-    return CallInterceptor { context, proceed ->
-        val user = requireAuthUser()
-        val snapshot = user.username to user.nickname
-        if (syncedUsers[user.userId] != snapshot) {
-            repo.upsertUser(user.userId, user.username, user.nickname)
-            syncedUsers[user.userId] = snapshot
-        }
-        proceed(context)
-    }
-}
-
 private fun loadEnv() = Env(
-    db = loadDbEnv(defaultDatabase = "kio_chat"),
+    db = loadDbEnv(),
     tlsCert = getEnv("TLS_CERT") ?: "",
     tlsKey = getEnv("TLS_KEY") ?: "",
 )

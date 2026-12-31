@@ -10,10 +10,12 @@ import kio.shared.KIO_NOTE_PORT
 import kio.shared.httpServer
 import kio.async.io.ServerSocket
 import kio.async.io.getEnv
+import kio.auth.sdk.AuthClient
 import kio.http.*
 import kio.logger.*
 import kio.note.domain.Repository
 import kio.note.page.noteMainPage
+import kio.shared.DbSchema
 import kio.shared.createPgPool
 import kio.shared.loadDbEnv
 import kio.note.util.Env
@@ -28,15 +30,16 @@ private val DATA_SOURCE = CURRENT_DATA_SOURCE
 suspend fun CoroutineScope.noteApp(serverSocket: ServerSocket) {
     val env = loadEnv()
     val authConfig = loadNoteAuthConfig(DATA_SOURCE)
+    val client = AuthClient(authConfig)
 
     setupServer(dataSource = DATA_SOURCE, serverSocket, env) { repo ->
-        context(repo, authConfig) {
+        context(repo, authConfig, client) {
             inject(
                 CallId { Uuid.random().toString() },
                 DefaultExceptionHandler,
                 LoggerInterceptor(),
             ) {
-                inject(AuthSession(authConfig)) {
+                inject(AuthSession(authConfig, client)) {
                     get("/") { call -> call.noteMainPage() }
 
                     notesRoute()
@@ -69,14 +72,14 @@ private suspend fun CoroutineScope.setupServer(
 ) {
     when (dataSource) {
         DataSourceType.LOCAL_DB -> {
-            val repo = Repository(createPgPool(env.db))
+            val repo = Repository(createPgPool(env.db, schema = DbSchema.NOTE))
             httpServer(serverSocket = serverSocket) {
                 block(repo)
             }
         }
 
         DataSourceType.PRODUCTION -> {
-            val repo = Repository(createPgPool(env.db))
+            val repo = Repository(createPgPool(env.db, schema = DbSchema.NOTE))
             httpServer(
                 serverSocket = serverSocket,
                 loggingBackEnd = AsyncLoggingBackEnd(this, enableTrace = true),

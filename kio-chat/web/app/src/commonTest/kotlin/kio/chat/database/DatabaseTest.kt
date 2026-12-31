@@ -5,14 +5,19 @@ import kio.async.io.connectFirstAvailable
 import kio.async.io.getEnv
 import kio.async.io.resolveDns
 import kio.async.runPollEventLoop
-import kio.chat.db.dropAllTables
+import kio.auth.migration.migrations as authMigrations
 import kio.chat.db.migrations
 import kio.postgres.conn.PgConnection
 import kio.postgres.conn.asPgConnection
 import kio.postgres.conn.exec
+import kio.postgres.conn.param
 import kio.postgres.conn.waitNotification
 import kio.postgres.migration.MigrationResult
 import kio.postgres.migration.migrate
+import kio.postgres.types.PostgresInt8Serializer
+import kio.postgres.types.PostgresTextSerializer
+import kio.shared.DbSchema
+import kio.shared.useSchema
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -29,25 +34,47 @@ import kotlin.time.Duration.Companion.seconds
 abstract class DatabaseTest {
     abstract val pollerFactory: PollerFactory
 
-    private suspend fun PgConnection.createTestUser(id: Long, username: String, nickname: String = username): ChatUserEntity {
-        upsertUser(id, username, nickname)
-        return getUserById(id)!!
+    private data class TestUser(
+        val id: Long,
+        val username: String,
+        val nickname: String,
+    )
+
+    private suspend fun PgConnection.createTestUser(id: Long, username: String, nickname: String = username): TestUser {
+        exec(
+            """
+            INSERT INTO auth.users (id, username, password_hash, nickname)
+            VALUES ($1, $2, 'test-hash', $3)
+            ON CONFLICT (id) DO UPDATE
+            SET username = EXCLUDED.username,
+                nickname = EXCLUDED.nickname
+            """.trimIndent()
+        ) {
+            param(id, PostgresInt8Serializer)
+            param(username, PostgresTextSerializer)
+            param(nickname, PostgresTextSerializer)
+        }
+        return TestUser(id, username, nickname)
     }
 
     // ==========================================
-    // 1. User Projection
+    // 1. User Profile & Personal Room
     // ==========================================
 
     @Test
-    fun userProjectionUpsertTest() = withTestPgDatabase {
+    fun authUserProfileUpdateReflectsInChatTest() = withTestPgDatabase {
         val user = createTestUser(101L, "userA", "NicknameA")
-        assertEquals(101L, user.id)
-        assertEquals("userA", user.username)
-        assertEquals("NicknameA", user.nickname)
+        val room = createRoomForUser(user.id, "TestRoom")
+        createMessage(user.id, "hello", room.id)
+        val msg = getMessageList(beforeId = null, limit = 10, roomId = room.id).single()
+        assertEquals("NicknameA", msg.nickname)
+        assertEquals("NicknameA", getRoomMemberById(room.id, user.id)?.nickname)
 
-        upsertUser(101L, "userA", "NicknameB")
-        val updated = getUserById(101L)!!
-        assertEquals("NicknameB", updated.nickname)
+        exec("UPDATE auth.users SET nickname = 'NicknameB', username = 'userB' WHERE id = 101")
+        val updatedMsg = getMessageById(msg.id)!!
+        assertEquals("userB", updatedMsg.username)
+        assertEquals("NicknameB", updatedMsg.nickname)
+        assertEquals("NicknameB", getRoomMemberById(room.id, user.id)?.nickname)
     }
 
     // ==========================================
@@ -250,7 +277,15 @@ abstract class DatabaseTest {
                 password = password,
                 database = database,
             )
-            conn.dropAllTables()
+            conn.exec("DROP SCHEMA IF EXISTS chat CASCADE; DROP SCHEMA IF EXISTS auth CASCADE;")
+            conn.useSchema(DbSchema.AUTH, createIfMissing = true)
+            val authResult = conn.migrate(authMigrations)
+            if (authResult is MigrationResult.Error) {
+                println(authResult)
+            }
+            assertIs<MigrationResult.Success>(authResult)
+
+            conn.useSchema(DbSchema.CHAT, createIfMissing = true)
             val result = conn.migrate(migrations)
             if (result is MigrationResult.Error) {
                 println(result)
@@ -260,7 +295,7 @@ abstract class DatabaseTest {
             try {
                 conn.block()
             } finally {
-                conn.dropAllTables()
+                conn.exec("DROP SCHEMA IF EXISTS chat CASCADE; DROP SCHEMA IF EXISTS auth CASCADE;")
             }
 
             conn.close()

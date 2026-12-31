@@ -18,15 +18,22 @@ SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
 
+--
+-- Name: note; Type: SCHEMA; Schema: -; Owner: -
+--
+
+CREATE SCHEMA note;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
 
 --
--- Name: note_blocks; Type: TABLE; Schema: public; Owner: -
+-- Name: note_blocks; Type: TABLE; Schema: note; Owner: -
 --
 
-CREATE TABLE public.note_blocks (
+CREATE TABLE note.note_blocks (
     id bigint NOT NULL,
     note_id bigint NOT NULL,
     type text NOT NULL,
@@ -34,19 +41,19 @@ CREATE TABLE public.note_blocks (
     text_content text,
     image_url text
 );
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN id SET (pg_attver=40410616);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN note_id SET (pg_attver=40410616);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN type SET (pg_attver=40410616);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN sort_order SET (pg_attver=40410616);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN text_content SET (pg_attver=40410616);
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN image_url SET (pg_attver=40410616);
+ALTER TABLE ONLY note.note_blocks ALTER COLUMN id SET (pg_attver=56536944);
+ALTER TABLE ONLY note.note_blocks ALTER COLUMN note_id SET (pg_attver=56536944);
+ALTER TABLE ONLY note.note_blocks ALTER COLUMN type SET (pg_attver=56536944);
+ALTER TABLE ONLY note.note_blocks ALTER COLUMN sort_order SET (pg_attver=56536944);
+ALTER TABLE ONLY note.note_blocks ALTER COLUMN text_content SET (pg_attver=56536944);
+ALTER TABLE ONLY note.note_blocks ALTER COLUMN image_url SET (pg_attver=56536944);
 
 
 --
--- Name: note_blocks_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: note_blocks_id_seq; Type: SEQUENCE; Schema: note; Owner: -
 --
 
-CREATE SEQUENCE public.note_blocks_id_seq
+CREATE SEQUENCE note.note_blocks_id_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -55,33 +62,33 @@ CREATE SEQUENCE public.note_blocks_id_seq
 
 
 --
--- Name: note_blocks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: note_blocks_id_seq; Type: SEQUENCE OWNED BY; Schema: note; Owner: -
 --
 
-ALTER SEQUENCE public.note_blocks_id_seq OWNED BY public.note_blocks.id;
+ALTER SEQUENCE note.note_blocks_id_seq OWNED BY note.note_blocks.id;
 
 
 --
--- Name: notes; Type: TABLE; Schema: public; Owner: -
+-- Name: notes; Type: TABLE; Schema: note; Owner: -
 --
 
-CREATE TABLE public.notes (
+CREATE TABLE note.notes (
     id bigint NOT NULL,
     title text NOT NULL,
     create_at timestamp with time zone DEFAULT now() NOT NULL,
     update_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.notes ALTER COLUMN id SET (pg_attver=40391336);
-ALTER TABLE ONLY public.notes ALTER COLUMN title SET (pg_attver=40391336);
-ALTER TABLE ONLY public.notes ALTER COLUMN create_at SET (pg_attver=40391336);
-ALTER TABLE ONLY public.notes ALTER COLUMN update_at SET (pg_attver=40391336);
+ALTER TABLE ONLY note.notes ALTER COLUMN id SET (pg_attver=56516704);
+ALTER TABLE ONLY note.notes ALTER COLUMN title SET (pg_attver=56516704);
+ALTER TABLE ONLY note.notes ALTER COLUMN create_at SET (pg_attver=56516704);
+ALTER TABLE ONLY note.notes ALTER COLUMN update_at SET (pg_attver=56516704);
 
 
 --
--- Name: notes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: notes_id_seq; Type: SEQUENCE; Schema: note; Owner: -
 --
 
-CREATE SEQUENCE public.notes_id_seq
+CREATE SEQUENCE note.notes_id_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -90,55 +97,55 @@ CREATE SEQUENCE public.notes_id_seq
 
 
 --
--- Name: notes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: notes_id_seq; Type: SEQUENCE OWNED BY; Schema: note; Owner: -
 --
 
-ALTER SEQUENCE public.notes_id_seq OWNED BY public.notes.id;
-
-
---
--- Name: note_blocks id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.note_blocks ALTER COLUMN id SET DEFAULT nextval('public.note_blocks_id_seq'::regclass);
+ALTER SEQUENCE note.notes_id_seq OWNED BY note.notes.id;
 
 
 --
--- Name: notes id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: note_blocks id; Type: DEFAULT; Schema: note; Owner: -
 --
 
-ALTER TABLE ONLY public.notes ALTER COLUMN id SET DEFAULT nextval('public.notes_id_seq'::regclass);
+ALTER TABLE ONLY note.note_blocks ALTER COLUMN id SET DEFAULT nextval('note.note_blocks_id_seq'::regclass);
 
 
 --
--- Name: note_blocks note_blocks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: notes id; Type: DEFAULT; Schema: note; Owner: -
 --
 
-ALTER TABLE ONLY public.note_blocks
+ALTER TABLE ONLY note.notes ALTER COLUMN id SET DEFAULT nextval('note.notes_id_seq'::regclass);
+
+
+--
+-- Name: note_blocks note_blocks_pkey; Type: CONSTRAINT; Schema: note; Owner: -
+--
+
+ALTER TABLE ONLY note.note_blocks
     ADD CONSTRAINT note_blocks_pkey PRIMARY KEY (id);
 
 
 --
--- Name: notes notes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: notes notes_pkey; Type: CONSTRAINT; Schema: note; Owner: -
 --
 
-ALTER TABLE ONLY public.notes
+ALTER TABLE ONLY note.notes
     ADD CONSTRAINT notes_pkey PRIMARY KEY (id);
 
 
 --
--- Name: idx_note_blocks_note_order; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_note_blocks_note_order; Type: INDEX; Schema: note; Owner: -
 --
 
-CREATE INDEX idx_note_blocks_note_order ON public.note_blocks USING btree (note_id, sort_order);
+CREATE INDEX idx_note_blocks_note_order ON note.note_blocks USING btree (note_id, sort_order);
 
 
 --
--- Name: note_blocks note_blocks_note_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: note_blocks note_blocks_note_id_fkey; Type: FK CONSTRAINT; Schema: note; Owner: -
 --
 
-ALTER TABLE ONLY public.note_blocks
-    ADD CONSTRAINT note_blocks_note_id_fkey FOREIGN KEY (note_id) REFERENCES public.notes(id) ON DELETE CASCADE;
+ALTER TABLE ONLY note.note_blocks
+    ADD CONSTRAINT note_blocks_note_id_fkey FOREIGN KEY (note_id) REFERENCES note.notes(id) ON DELETE CASCADE;
 
 
 --

@@ -41,6 +41,7 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(project(":kio-chat:web:db:schema"))
+            implementation(project(":kio-auth:migration"))
             implementation(libs.kotlin.test)
         }
     }

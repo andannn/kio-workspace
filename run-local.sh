@@ -21,22 +21,20 @@ ensure_db() {
     psql -U "$POSTGRES_USER" -d test_database -c "CREATE DATABASE $db;"
 }
 
+export POSTGRES_DB=kio
+ensure_db "$POSTGRES_DB"
+
 case "$APP" in
   auth)
-    export POSTGRES_DB=kio_auth
-    ensure_db "$POSTGRES_DB"
     ./gradlew :kio-auth:migration:jvmRun
     ./gradlew :kio-auth:app:jvmRun -Pkio.dataSource=LOCAL_DB
     ;;
   note)
-    export POSTGRES_DB=knote
-    ensure_db "$POSTGRES_DB"
     ./gradlew :kio-note:tool:migration:jvmRun
     ./gradlew :kio-note:app:jvmRun -Pkio.dataSource=LOCAL_DB
     ;;
   chat)
-    export POSTGRES_DB=kio_chat
-    ensure_db "$POSTGRES_DB"
+    ./gradlew :kio-auth:migration:jvmRun
     ./gradlew :kio-chat:web:db:migration:jvmRun
     ./gradlew :kio-chat:web:app:jvmRun -Pkio.dataSource=LOCAL_DB
     ;;

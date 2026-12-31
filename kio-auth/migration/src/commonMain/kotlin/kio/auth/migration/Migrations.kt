@@ -106,9 +106,20 @@ ON email_verifications(user_id, purpose);
     """.trimIndent()
 )
 
+val migration_5 = Migration(
+    version = 5,
+    name = "add_user_profiles_view",
+    sql = """
+CREATE OR REPLACE VIEW user_profiles AS
+SELECT id, username, nickname
+FROM users;
+    """.trimIndent()
+)
+
 val migrations = listOf(
     migration_1,
     migration_2,
     migration_3,
     migration_4,
+    migration_5,
 )

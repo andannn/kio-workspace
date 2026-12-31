@@ -20,6 +20,7 @@ val migrations
         migration13,
         migration14,
         migration15,
+        migration16,
     )
 
 // Test cleanup, matching kio-note. Use only with a dedicated test database.
@@ -378,5 +379,31 @@ private val migration15 = Migration(
         DROP TABLE IF EXISTS sessions;
         ALTER TABLE users DROP COLUMN IF EXISTS password_hash;
         ALTER TABLE users ALTER COLUMN id DROP DEFAULT;
+    """.trimIndent()
+)
+
+private val migration16 = Migration(
+    version = 16,
+    name = "use_auth_schema_users",
+    sql = """
+        DROP TRIGGER IF EXISTS users_create_room ON users;
+        DROP FUNCTION IF EXISTS create_user_room();
+
+        ALTER TABLE messages
+            DROP CONSTRAINT IF EXISTS messages_user_id_fkey,
+            ADD CONSTRAINT messages_user_id_fkey
+                FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+        ALTER TABLE room_members
+            DROP CONSTRAINT IF EXISTS room_members_user_id_fkey,
+            ADD CONSTRAINT room_members_user_id_fkey
+                FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+        ALTER TABLE room_join_requests
+            DROP CONSTRAINT IF EXISTS room_join_requests_user_id_fkey,
+            ADD CONSTRAINT room_join_requests_user_id_fkey
+                FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+        DROP TABLE IF EXISTS users;
     """.trimIndent()
 )

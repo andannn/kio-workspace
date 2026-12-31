@@ -1,4 +1,5 @@
 import kio.note.common.imageUrlToLocalPath
+import kio.shared.DbSchema
 import kio.shared.loadDbEnv
 import kio.shared.openPgConnection
 import kio.shared.removeFile
@@ -31,7 +32,7 @@ suspend fun CoroutineScope.cleanupExpiredTrash(
     retentionDays: Int = DEFAULT_RETENTION_DAYS,
 ): Boolean {
     val env = loadDbEnv()
-    val conn = openPgConnection(env)
+    val conn = openPgConnection(env, schema = DbSchema.NOTE)
 
     var totalDeletedNotes = 0
     var totalDeletedFiles = 0
