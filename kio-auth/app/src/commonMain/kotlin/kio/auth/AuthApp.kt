@@ -6,6 +6,7 @@ import kio.async.io.ServerSocket
 import kio.auth.internal.findSessionUser
 import kio.shared.CURRENT_DATA_SOURCE
 import kio.shared.DataSourceType
+import kio.shared.DbSchema
 import kio.shared.createPgPool
 import kio.shared.httpServer
 import kio.logger.AsyncLoggingBackEnd
@@ -30,7 +31,7 @@ suspend fun CoroutineScope.authApp(
     internalSocket: ServerSocket,
     env: AuthEnv = loadAuthEnv(),
 ) = coroutineScope {
-    val pool = createPgPool(env.db, maxConnections = 5)
+    val pool = createPgPool(env.db, maxConnections = 5, schema = DbSchema.AUTH)
     val repo = AuthRepository(pool)
     val emailSender = EmailVerificationSender(DATA_SOURCE, repo, env.smtp)
 

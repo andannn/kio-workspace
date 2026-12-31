@@ -12,7 +12,6 @@ import kotlinx.serialization.json.Json
 
 interface ChatDBRepository {
     fun CoroutineScope.startWatchingMessageEvent(): Job
-    suspend fun upsertUser(id: Long, username: String, nickname: String)
     suspend fun createRoomJoinRequest(roomId: Long, userId: Long): Pair<Long?, CreateRoomJoinRequestError?>
     suspend fun getRoomJoinRequests(ownerId: Long): List<RoomJoinRequest>
     suspend fun approveRoomJoinRequest(requestId: Long, ownerId: Long): Boolean
@@ -119,10 +118,6 @@ class ChatDBRepositoryImpl(
                 }
             }
         }
-    }
-
-    override suspend fun upsertUser(id: Long, username: String, nickname: String) {
-        pgPool.useConnection { it.upsertUser(id, username, nickname) }
     }
 
     override suspend fun createRoomJoinRequest(roomId: Long, userId: Long): Pair<Long?, CreateRoomJoinRequestError?> {

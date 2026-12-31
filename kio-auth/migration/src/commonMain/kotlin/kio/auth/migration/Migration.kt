@@ -2,8 +2,10 @@ package kio.auth.migration
 
 import kio.postgres.migration.MigrationResult
 import kio.postgres.migration.migrate
+import kio.shared.DbSchema
 import kio.shared.openPgConnection
 import kio.shared.requireDbEnv
+import kio.shared.useSchema
 import kotlinx.coroutines.CoroutineScope
 
 suspend fun CoroutineScope.doMigration(): Boolean {
@@ -11,6 +13,7 @@ suspend fun CoroutineScope.doMigration(): Boolean {
     val conn = openPgConnection(env)
 
     val result = try {
+        conn.useSchema(DbSchema.AUTH, createIfMissing = true)
         conn.migrate(migrations)
     } finally {
         conn.close()

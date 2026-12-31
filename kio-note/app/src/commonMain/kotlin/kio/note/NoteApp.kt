@@ -15,6 +15,7 @@ import kio.http.*
 import kio.logger.*
 import kio.note.domain.Repository
 import kio.note.page.noteMainPage
+import kio.shared.DbSchema
 import kio.shared.createPgPool
 import kio.shared.loadDbEnv
 import kio.note.util.Env
@@ -71,14 +72,14 @@ private suspend fun CoroutineScope.setupServer(
 ) {
     when (dataSource) {
         DataSourceType.LOCAL_DB -> {
-            val repo = Repository(createPgPool(env.db))
+            val repo = Repository(createPgPool(env.db, schema = DbSchema.NOTE))
             httpServer(serverSocket = serverSocket) {
                 block(repo)
             }
         }
 
         DataSourceType.PRODUCTION -> {
-            val repo = Repository(createPgPool(env.db))
+            val repo = Repository(createPgPool(env.db, schema = DbSchema.NOTE))
             httpServer(
                 serverSocket = serverSocket,
                 loggingBackEnd = AsyncLoggingBackEnd(this, enableTrace = true),

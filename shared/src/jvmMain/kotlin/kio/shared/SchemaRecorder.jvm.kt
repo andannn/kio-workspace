@@ -5,11 +5,12 @@ import java.io.File
 actual suspend fun recordSchemaTo(
     path: String,
     env: DbEnv,
+    schema: DbSchema?,
 ) {
     val targetFile = File(path)
     targetFile.parentFile?.mkdirs()
 
-    val processBuilder = ProcessBuilder(
+    val args = mutableListOf(
         "pg_dump",
         "--host", env.postgresHost,
         "--port", env.postgresPort.toString(),
@@ -18,9 +19,15 @@ actual suspend fun recordSchemaTo(
         "--schema-only",
         "--no-owner",
         "--no-privileges",
-        "--exclude-table=schema_migrations",
-        "--file", targetFile.absolutePath,
     )
+    if (schema != null) {
+        args.addAll(listOf("--schema", schema.schemaName, "--exclude-table=${schema.schemaName}.schema_migrations"))
+    } else {
+        args.add("--exclude-table=schema_migrations")
+    }
+    args.addAll(listOf("--file", targetFile.absolutePath))
+
+    val processBuilder = ProcessBuilder(args)
 
     if (env.postgresPassword.isNotEmpty()) {
         processBuilder.environment()["PGPASSWORD"] = env.postgresPassword

@@ -20,6 +20,7 @@ kotlin {
             implementation(libs.kio.io)
         }
         commonTest.dependencies {
+            implementation(project(":kio-auth:migration"))
             implementation(libs.kotlin.test)
         }
     }

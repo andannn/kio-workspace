@@ -19,39 +19,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-suspend fun PgConnection.upsertUser(id: Long, username: String, nickname: String = username) {
-    exec(
-        """
-        INSERT INTO users (id, username, nickname)
-        VALUES ($1, $2, $3)
-        ON CONFLICT (id) DO UPDATE
-        SET username = EXCLUDED.username,
-            nickname = EXCLUDED.nickname
-        WHERE users.username IS DISTINCT FROM EXCLUDED.username
-           OR users.nickname IS DISTINCT FROM EXCLUDED.nickname
-        """.trimIndent()
-    ) {
-        param(id, PostgresInt8Serializer)
-        param(username, PostgresTextSerializer)
-        param(nickname, PostgresTextSerializer)
-    }
-}
-
-suspend fun PgConnection.getUserById(userId: Long): ChatUserEntity? {
-    val ret: Flow<ChatUserEntity> = query(
-        """
-        SELECT id, username, create_at, nickname
-        FROM users
-        WHERE id = $1
-        LIMIT 1
-        """.trimIndent()
-    ) {
-        param(userId, PostgresInt8Serializer)
-    }
-    return ret.firstOrNull()
-}
-
-
 // The database trigger publishes the notification when the transaction commits.
 suspend fun PgConnection.createMessage(
     userId: Long,
@@ -103,7 +70,7 @@ suspend fun PgConnection.getMessageList(beforeId: Long?, limit: Int, roomId: Lon
         SELECT m.id, m.room_id, m.user_id, m.text, m.create_at, u.username, u.nickname, rm.role,
                m.msg_type, m.extra::text AS extra
         FROM messages m
-        JOIN users u ON u.id = m.user_id
+        JOIN auth.user_profiles u ON u.id = m.user_id
         LEFT JOIN room_members rm ON rm.room_id = m.room_id AND rm.user_id = m.user_id
         WHERE m.room_id = $1 $whereClause
         ORDER BY m.id DESC
@@ -120,7 +87,7 @@ suspend fun PgConnection.getMessageById(messageId: Long): ChatMessageWithUserEnt
         SELECT m.id, m.room_id, m.user_id, m.text, m.create_at, u.username, u.nickname, rm.role,
                m.msg_type, m.extra::text AS extra
         FROM messages m
-        JOIN users u ON u.id = m.user_id
+        JOIN auth.user_profiles u ON u.id = m.user_id
         LEFT JOIN room_members rm ON rm.room_id = m.room_id AND rm.user_id = m.user_id
         WHERE m.id = $1
         """.trimIndent()
@@ -240,7 +207,7 @@ suspend fun PgConnection.getRoomMembers(roomId: Long): List<ChatRoomMemberEntity
         """
         SELECT u.id, u.nickname, rm.role
         FROM room_members rm
-        JOIN users u ON u.id = rm.user_id
+        JOIN auth.user_profiles u ON u.id = rm.user_id
         WHERE rm.room_id = $1
         ORDER BY u.id
         """.trimIndent()
@@ -253,7 +220,7 @@ suspend fun PgConnection.getRoomMemberById(roomId: Long, userId: Long): ChatRoom
         """
         SELECT u.id, u.nickname, rm.role
         FROM room_members rm
-        JOIN users u ON u.id = rm.user_id
+        JOIN auth.user_profiles u ON u.id = rm.user_id
         WHERE rm.room_id = $1 AND u.id = $2
         ORDER BY u.id
         LIMIT 1
@@ -268,7 +235,7 @@ suspend fun PgConnection.getRoomOwners(roomId: Long): List<ChatRoomMemberEntity>
         """
         SELECT u.id, u.nickname, rm.role
         FROM room_members rm
-        JOIN users u ON u.id = rm.user_id
+        JOIN auth.user_profiles u ON u.id = rm.user_id
         WHERE rm.room_id = $1 AND rm.role = 'owner'
         ORDER BY u.id
         """.trimIndent()
@@ -338,7 +305,7 @@ suspend fun PgConnection.getRoomJoinRequests(ownerId: Long): List<ChatRoomJoinRe
         SELECT jr.id, jr.room_id, r.name AS room_name, jr.user_id, u.nickname, jr.create_at
         FROM room_join_requests jr
         JOIN rooms r ON r.id = jr.room_id
-        JOIN users u ON u.id = jr.user_id
+        JOIN auth.user_profiles u ON u.id = jr.user_id
         JOIN room_members owner_member ON owner_member.room_id = jr.room_id
             AND owner_member.user_id = $1 AND owner_member.role = 'owner'
         ORDER BY jr.id
@@ -392,7 +359,7 @@ suspend fun PgConnection.getRoomJoinRequestById(requestId: Long): ChatRoomJoinRe
         SELECT jr.id, jr.room_id, r.name AS room_name, jr.user_id, u.nickname, jr.create_at
         FROM room_join_requests jr
         JOIN rooms r ON r.id = jr.room_id
-        JOIN users u ON u.id = jr.user_id
+        JOIN auth.user_profiles u ON u.id = jr.user_id
         WHERE jr.id = $1
         """.trimIndent()
     ) {
