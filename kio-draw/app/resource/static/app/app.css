@@ -1,0 +1,124 @@
+.app {
+    display: flex;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+}
+
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 var(--sidebar-width);
+    height: 100%;
+    overflow: hidden;
+    padding: 18px 12px;
+    border-right: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+}
+
+.drawing-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.draw-workspace {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    background: var(--bg-primary);
+}
+
+.draw-empty {
+    margin: auto;
+    padding: 24px;
+    color: var(--text-muted);
+    font-size: 15px;
+    text-align: center;
+}
+
+.draw-editor {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+.draw-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+}
+
+.draw-toolbar-left,
+.draw-toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.draw-title-input {
+    width: 240px;
+    padding: 7px 12px;
+    font-size: 14px;
+}
+
+.draw-brush-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: var(--radius-full);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.draw-brush-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #000000;
+    border: 1px solid #ffffff;
+}
+
+.draw-save-status {
+    color: var(--text-muted);
+    font-size: 13px;
+    min-width: 64px;
+    text-align: right;
+}
+
+.draw-canvas-stage {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.draw-canvas {
+    background: #ffffff;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg);
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    cursor: crosshair;
+    touch-action: none;
+    display: block;
+}

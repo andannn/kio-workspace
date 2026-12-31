@@ -40,8 +40,14 @@ case "$APP" in
     ./gradlew :kio-chat:web:db:migration:jvmRun
     ./gradlew :kio-chat:web:app:jvmRun -Pkio.dataSource=LOCAL_DB
     ;;
+  draw)
+    export POSTGRES_DB=kio_draw
+    ensure_db "$POSTGRES_DB"
+    ./gradlew :kio-draw:migration:jvmRun
+    ./gradlew :kio-draw:app:jvmRun -Pkio.dataSource=LOCAL_DB
+    ;;
   *)
-    echo "Usage: $(basename "$0") [auth|note|chat]" >&2
+    echo "Usage: $(basename "$0") [auth|note|chat|draw]" >&2
     exit 1
     ;;
 esac

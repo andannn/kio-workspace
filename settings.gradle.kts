@@ -44,3 +44,7 @@ include(":kio-chat:web:app")
 include(":kio-chat:web:db:schema")
 include(":kio-chat:web:db:migration")
 include(":kio-chat:domain")
+
+include(":kio-draw:common")
+include(":kio-draw:app")
+include(":kio-draw:migration")
