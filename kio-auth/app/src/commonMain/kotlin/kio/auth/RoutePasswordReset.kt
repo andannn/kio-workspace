@@ -3,6 +3,7 @@ package kio.auth
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodeURLParameter
+import kio.auth.internal.ResetPasswordResult
 import kio.auth.internal.isApiClient
 import kio.auth.internal.isValidEmail
 import kio.http.CallContext

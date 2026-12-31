@@ -6,9 +6,8 @@ import io.ktor.http.HttpStatusCode
 import kio.auth.internal.encodeBase64Url
 import kio.auth.internal.isApiClient
 import kio.auth.internal.isValidEmail
-import kio.auth.internal.requirePageUser
+import kio.auth.internal.requirePageUserId
 import kio.auth.internal.verifyRegistrationResponse
-import kio.auth.sdk.AuthUser
 import kio.http.CallContext
 import kio.http.Route
 import kio.http.delete
@@ -101,14 +100,19 @@ fun Route.accountRoutes(emailSender: EmailVerificationSender) {
 
 context(repo: AuthRepository)
 private suspend fun CallContext.handleAccountPage() {
-    val user = requirePageUser("/account") ?: return
-    val userRow = repo.findUserById(user.userId)
-    val passkeys = repo.getPasskeyCredentialsByUserId(user.userId)
+    val userId = requirePageUserId("/account") ?: return
+    val userRow = repo.findUserById(userId)
+    if (userRow == null) {
+        respond(HttpStatusCode.Unauthorized)
+        return
+    }
+    val passkeys = repo.getPasskeyCredentialsByUserId(userId)
     authAccountPage(
-        user = user,
+        username = userRow.username,
+        nickname = userRow.nickname,
         passkeys = passkeys,
-        email = userRow?.email,
-        emailVerified = userRow?.emailVerified ?: false,
+        email = userRow.email,
+        emailVerified = userRow.emailVerified,
         nicknameUpdated = requestParameters["nicknameUpdated"] == "1",
         passwordUpdated = requestParameters["passwordUpdated"] == "1",
     )
@@ -116,15 +120,15 @@ private suspend fun CallContext.handleAccountPage() {
 
 context(repo: AuthRepository)
 private suspend fun CallContext.handlePasskeyPage() {
-    val user = requirePageUser("/account/passkey") ?: return
-    val passkeys = repo.getPasskeyCredentialsByUserId(user.userId)
+    val userId = requirePageUserId("/account/passkey") ?: return
+    val passkeys = repo.getPasskeyCredentialsByUserId(userId)
     authPasskeyPage(passkeys)
 }
 
 context(repo: AuthRepository)
 private suspend fun CallContext.handlePasskeyRegisterOptions() {
-    val authUser = requireSessionUser() ?: return
-    val user = repo.findUserById(authUser.userId)
+    val userId = requireSessionUserId() ?: return
+    val user = repo.findUserById(userId)
     if (user == null) {
         respond(HttpStatusCode.Unauthorized)
         return
@@ -155,7 +159,7 @@ private suspend fun CallContext.handlePasskeyRegisterOptions() {
 
 context(repo: AuthRepository)
 private suspend fun CallContext.handlePasskeyRegisterVerify() {
-    val authUser = requireSessionUser() ?: return
+    val userId = requireSessionUserId() ?: return
     val params = receiveFormParameters()
     val challenge = params["challenge"]
     val responseJson = params["responseJson"]
@@ -165,7 +169,7 @@ private suspend fun CallContext.handlePasskeyRegisterVerify() {
         return
     }
 
-    if (!repo.consumePasskeyChallenge(challenge, expectedUserId = authUser.userId)) {
+    if (!repo.consumePasskeyChallenge(challenge, expectedUserId = userId)) {
         respondText("验证请求无效或已过期，请重试。", status = HttpStatusCode.BadRequest)
         return
     }
@@ -184,7 +188,7 @@ private suspend fun CallContext.handlePasskeyRegisterVerify() {
 
     repo.upsertPasskeyCredential(
         credentialId = verified.credentialId,
-        userId = authUser.userId,
+        userId = userId,
         publicKeyX = verified.publicKeyXHex,
         publicKeyY = verified.publicKeyYHex,
         signCount = verified.signCount,
@@ -195,13 +199,13 @@ private suspend fun CallContext.handlePasskeyRegisterVerify() {
 
 context(repo: AuthRepository)
 private suspend fun CallContext.handlePasskeyList() {
-    val authUser = requireSessionUser() ?: return
-    val items = repo.getPasskeyCredentialsByUserId(authUser.userId).map {
+    val userId = requireSessionUserId() ?: return
+    val items = repo.getPasskeyCredentialsByUserId(userId).map {
         PasskeyItem(
             credentialId = it.credentialId,
             label = it.label,
-            createdAt = it.createdAt.toString(),
-            lastUsedAt = it.lastUsedAt?.toString(),
+            createdAt = it.createdAt,
+            lastUsedAt = it.lastUsedAt,
         )
     }
     respondText(
@@ -213,18 +217,18 @@ private suspend fun CallContext.handlePasskeyList() {
 
 context(repo: AuthRepository)
 private suspend fun CallContext.handlePasskeyDelete() {
-    val authUser = requireSessionUser() ?: return
+    val userId = requireSessionUserId() ?: return
     val credentialId = requestParameters["credentialId"]
     if (credentialId.isNullOrBlank()) {
         respond(HttpStatusCode.BadRequest)
         return
     }
-    val deleted = repo.deletePasskeyCredential(credentialId, authUser.userId)
+    val deleted = repo.deletePasskeyCredential(credentialId, userId)
     if (!deleted) {
         respond(HttpStatusCode.NotFound)
         return
     }
-    val passkeys = repo.getPasskeyCredentialsByUserId(authUser.userId)
+    val passkeys = repo.getPasskeyCredentialsByUserId(userId)
     respondText(
         text = html { passkeyListItems(passkeys) },
         contentType = ContentType.Text.Html,
@@ -233,24 +237,24 @@ private suspend fun CallContext.handlePasskeyDelete() {
 }
 
 context(repo: AuthRepository)
-private suspend fun CallContext.requireSessionUser(): AuthUser? {
+private suspend fun CallContext.requireSessionUserId(): Long? {
     val sessionId = requestCookies()["session"]
     if (sessionId.isNullOrBlank()) {
         respond(HttpStatusCode.Unauthorized)
         return null
     }
-    val user = repo.findActiveUserBySessionId(sessionId)
-    if (user == null) {
+    val userId = repo.findActiveUserIdBySessionId(sessionId)
+    if (userId == null) {
         respond(HttpStatusCode.Unauthorized)
         return null
     }
-    return user
+    return userId
 }
 
 context(repo: AuthRepository)
 private suspend fun CallContext.handleEmailPage() {
-    val user = requirePageUser("/account/email") ?: return
-    val userRow = repo.findUserById(user.userId)
+    val userId = requirePageUserId("/account/email") ?: return
+    val userRow = repo.findUserById(userId)
     authEmailPage(
         email = userRow?.email,
         emailVerified = userRow?.emailVerified ?: false,
@@ -259,7 +263,7 @@ private suspend fun CallContext.handleEmailPage() {
 
 context(repo: AuthRepository)
 private suspend fun CallContext.handleSendEmailCode(emailSender: EmailVerificationSender) {
-    val user = requirePageUser("/account/email") ?: return
+    val userId = requirePageUserId("/account/email") ?: return
 
     val params = receiveFormParameters()
     val email = params["email"]?.trim().orEmpty()
@@ -268,24 +272,24 @@ private suspend fun CallContext.handleSendEmailCode(emailSender: EmailVerificati
         return
     }
 
-    val userRow = repo.findUserById(user.userId)
+    val userRow = repo.findUserById(userId)
     if (userRow != null && userRow.emailVerified && userRow.email.equals(email, ignoreCase = true)) {
         respondEmailVerifyError("该邮箱已完成认证，无需重复绑定。")
         return
     }
 
-    if (repo.isEmailBoundByOtherUser(email, excludeUserId = user.userId)) {
+    if (repo.isEmailBoundByOtherUser(email, excludeUserId = userId)) {
         respondEmailVerifyError("该邮箱已被其他账号绑定。")
         return
     }
 
     val cooldownSeconds = emailSender.cooldownSeconds()
-    if (cooldownSeconds > 0 && repo.hasRecentEmailVerification(user.userId, cooldownSeconds = cooldownSeconds)) {
+    if (cooldownSeconds > 0 && repo.hasRecentEmailVerification(userId, cooldownSeconds = cooldownSeconds)) {
         respondEmailVerifyError("发送过于频繁，请 $cooldownSeconds 秒后再试。")
         return
     }
 
-    when (val result = emailSender.sendVerificationCode(user.userId, email)) {
+    when (val result = emailSender.sendVerificationCode(userId, email)) {
         SendVerificationCodeResult.Success -> respondEmailCodeSent(
             success = "验证码已发送至 $email，请查收邮箱。",
             email = email,
@@ -297,7 +301,7 @@ private suspend fun CallContext.handleSendEmailCode(emailSender: EmailVerificati
 
 context(repo: AuthRepository)
 private suspend fun CallContext.handleVerifyEmailCode() {
-    val user = requirePageUser("/account/email") ?: return
+    val userId = requirePageUserId("/account/email") ?: return
 
     val params = receiveFormParameters()
     val email = params["email"]?.trim().orEmpty()
@@ -311,12 +315,12 @@ private suspend fun CallContext.handleVerifyEmailCode() {
         return
     }
 
-    if (repo.isEmailBoundByOtherUser(email, excludeUserId = user.userId)) {
+    if (repo.isEmailBoundByOtherUser(email, excludeUserId = userId)) {
         respondEmailVerifyError("该邮箱已被其他账号绑定。")
         return
     }
 
-    val verified = repo.verifyAndBindEmail(user.userId, email, code)
+    val verified = repo.verifyAndBindEmail(userId, email, code)
     if (!verified) {
         respondEmailVerifyError("验证码错误或已过期，请重新获取。")
         return
@@ -358,13 +362,14 @@ private const val MAX_NICKNAME_LENGTH = 64
 
 context(repo: AuthRepository)
 private suspend fun CallContext.handleNicknamePage() {
-    val user = requirePageUser("/account/nickname") ?: return
-    authAccountNicknamePage(currentNickname = user.nickname)
+    val userId = requirePageUserId("/account/nickname") ?: return
+    val userRow = repo.findUserById(userId)
+    authAccountNicknamePage(currentNickname = userRow?.nickname.orEmpty())
 }
 
 context(repo: AuthRepository)
 private suspend fun CallContext.handleUpdateNickname() {
-    val user = requirePageUser("/account/nickname") ?: return
+    val userId = requirePageUserId("/account/nickname") ?: return
     val params = receiveFormParameters()
     val nickname = params["nickname"]?.trim().orEmpty()
 
@@ -378,7 +383,7 @@ private suspend fun CallContext.handleUpdateNickname() {
         return
     }
 
-    repo.updateNickname(user.userId, nickname)
+    repo.updateNickname(userId, nickname)
     respond(
         HttpStatusCode.OK,
         configHeaders = { append("HX-Redirect", "/account?nicknameUpdated=1") },
@@ -400,8 +405,8 @@ private suspend fun CallContext.respondAccountNicknameError(message: String) {
 
 context(repo: AuthRepository)
 private suspend fun CallContext.handlePasswordPage() {
-    val user = requirePageUser("/account/password") ?: return
-    val userRow = repo.findUserById(user.userId)
+    val userId = requirePageUserId("/account/password") ?: return
+    val userRow = repo.findUserById(userId)
     authAccountPasswordPage(
         emailVerified = userRow?.emailVerified ?: false,
     )
@@ -409,7 +414,7 @@ private suspend fun CallContext.handlePasswordPage() {
 
 context(repo: AuthRepository)
 private suspend fun CallContext.handleUpdatePassword() {
-    val user = requireSessionUser() ?: return
+    val userId = requireSessionUserId() ?: return
     val params = receiveFormParameters()
     val currentPassword = params["currentPassword"].orEmpty()
     val newPassword = params["newPassword"].orEmpty()
@@ -425,7 +430,7 @@ private suspend fun CallContext.handleUpdatePassword() {
         return
     }
 
-    val userRow = repo.findUserById(user.userId)
+    val userRow = repo.findUserById(userId)
     if (userRow == null || userRow.status != "ACTIVE") {
         respondAccountPasswordError(HttpStatusCode.Unauthorized, "账号状态异常。")
         return
@@ -443,7 +448,7 @@ private suspend fun CallContext.handleUpdatePassword() {
 
     val currentSessionId = requestCookies()["session"]
     repo.updatePassword(
-        userId = user.userId,
+        userId = userId,
         newPasswordHash = hashPassword(newPassword),
         keepSessionId = currentSessionId,
     )

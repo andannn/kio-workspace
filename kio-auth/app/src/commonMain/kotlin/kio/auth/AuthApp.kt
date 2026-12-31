@@ -3,7 +3,7 @@ package kio.auth
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kio.async.io.ServerSocket
-import kio.auth.internal.findSessionUser
+import kio.auth.internal.findSessionUserId
 import kio.shared.CURRENT_DATA_SOURCE
 import kio.shared.DataSourceType
 import kio.shared.DbSchema
@@ -107,6 +107,6 @@ private suspend fun CoroutineScope.setupServer(
 
 context(repo: AuthRepository)
 private suspend fun CallContext.handleRoot() {
-    val target = if (findSessionUser() != null) "/account" else "/login"
+    val target = if (findSessionUserId() != null) "/account" else "/login"
     respond(HttpStatusCode.Found, configHeaders = { append("Location", target) })
 }

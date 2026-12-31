@@ -8,6 +8,11 @@ import kotlin.coroutines.CoroutineContext
 @Serializable
 data class AuthUser(
     val userId: Long,
+)
+
+@Serializable
+data class UserProfile(
+    val userId: Long,
     val username: String,
     val nickname: String = username,
 )

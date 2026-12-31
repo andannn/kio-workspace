@@ -1,6 +1,6 @@
-package kio.auth
+package kio.auth.internal
 
-import kio.auth.sdk.AuthUser
+import kio.auth.MAX_EMAIL_VERIFICATION_ATTEMPTS
 import kio.postgres.conn.PgConnection
 import kio.postgres.conn.exec
 import kio.postgres.conn.param
@@ -12,7 +12,6 @@ import kio.postgres.types.PgInt8
 import kio.postgres.types.PostgresInt4Serializer
 import kio.postgres.types.PgText
 import kio.postgres.types.PgTimestampTz
-import kio.postgres.types.PostgresBoolSerializer
 import kio.postgres.types.PostgresInt8Serializer
 import kio.postgres.types.PostgresTextSerializer
 import kotlinx.coroutines.flow.firstOrNull
@@ -22,7 +21,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.nullable
 
 @Serializable
-data class AuthUserRow(
+internal data class AuthUserRow(
     @SerialName("id")
     val id: PgInt8,
     @SerialName("username")
@@ -40,7 +39,7 @@ data class AuthUserRow(
 )
 
 @Serializable
-data class PasskeyCredentialEntity(
+internal data class PasskeyCredentialEntity(
     @SerialName("credential_id")
     val credentialId: PgText,
     @SerialName("user_id")
@@ -59,7 +58,7 @@ data class PasskeyCredentialEntity(
     val lastUsedAt: PgTimestampTz?,
 )
 
-suspend fun PgConnection.createUser(username: String, passwordHash: String, nickname: String = username): AuthUserRow? {
+internal suspend fun PgConnection.createUser(username: String, passwordHash: String, nickname: String = username): AuthUserRow? {
     return query<AuthUserRow>(
         """
         INSERT INTO users (username, password_hash, nickname)
@@ -74,7 +73,7 @@ suspend fun PgConnection.createUser(username: String, passwordHash: String, nick
     }.firstOrNull()
 }
 
-suspend fun PgConnection.findUserByUsername(username: String): AuthUserRow? {
+internal suspend fun PgConnection.findUserByUsername(username: String): AuthUserRow? {
     return query<AuthUserRow>(
         """
         SELECT id, username, nickname, password_hash, status, email, email_verified
@@ -87,7 +86,7 @@ suspend fun PgConnection.findUserByUsername(username: String): AuthUserRow? {
     }.firstOrNull()
 }
 
-suspend fun PgConnection.findUserByVerifiedEmail(email: String): AuthUserRow? {
+internal suspend fun PgConnection.findUserByVerifiedEmail(email: String): AuthUserRow? {
     return query<AuthUserRow>(
         """
         SELECT id, username, nickname, password_hash, status, email, email_verified
@@ -118,20 +117,16 @@ suspend fun PgConnection.createSession(userId: Long, sessionId: String, ttlSecon
     }
 }
 
-suspend fun PgConnection.findActiveUserBySessionId(sessionId: String): AuthUser? {
+internal suspend fun PgConnection.findActiveUserIdBySessionId(sessionId: String): Long? {
     @Serializable
     data class SessionUserRow(
         @SerialName("id")
         val id: PgInt8,
-        @SerialName("username")
-        val username: PgText,
-        @SerialName("nickname")
-        val nickname: PgText,
     )
 
-    val row = query<SessionUserRow>(
+    return query<SessionUserRow>(
         """
-        SELECT u.id, u.username, u.nickname
+        SELECT u.id
         FROM sessions s
         JOIN users u ON u.id = s.user_id
         WHERE s.id = $1
@@ -141,9 +136,7 @@ suspend fun PgConnection.findActiveUserBySessionId(sessionId: String): AuthUser?
         """.trimIndent()
     ) {
         param(sessionId, PostgresTextSerializer)
-    }.firstOrNull() ?: return null
-
-    return AuthUser(userId = row.id, username = row.username, nickname = row.nickname)
+    }.firstOrNull()?.id
 }
 
 suspend fun PgConnection.deleteSession(sessionId: String) {
@@ -152,7 +145,7 @@ suspend fun PgConnection.deleteSession(sessionId: String) {
     }
 }
 
-suspend fun PgConnection.findUserById(userId: Long): AuthUserRow? {
+internal suspend fun PgConnection.findUserById(userId: Long): AuthUserRow? {
     return query<AuthUserRow>(
         """
         SELECT id, username, nickname, password_hash, status, email, email_verified
@@ -458,7 +451,7 @@ suspend fun PgConnection.upsertPasskeyCredential(
     }
 }
 
-suspend fun PgConnection.getPasskeyCredentialById(credentialId: String): PasskeyCredentialEntity? {
+internal suspend fun PgConnection.getPasskeyCredentialById(credentialId: String): PasskeyCredentialEntity? {
     return query<PasskeyCredentialEntity>(
         """
         SELECT credential_id, user_id, public_key_x, public_key_y, sign_count, label, created_at, last_used_at
@@ -471,7 +464,7 @@ suspend fun PgConnection.getPasskeyCredentialById(credentialId: String): Passkey
     }.firstOrNull()
 }
 
-suspend fun PgConnection.getPasskeyCredentialsByUserId(userId: Long): List<PasskeyCredentialEntity> {
+internal suspend fun PgConnection.getPasskeyCredentialsByUserId(userId: Long): List<PasskeyCredentialEntity> {
     return query<PasskeyCredentialEntity>(
         """
         SELECT credential_id, user_id, public_key_x, public_key_y, sign_count, label, created_at, last_used_at

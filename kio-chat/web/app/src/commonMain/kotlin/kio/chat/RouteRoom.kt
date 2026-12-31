@@ -3,6 +3,7 @@ package kio.chat
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kio.async.readString
+import kio.auth.sdk.AuthClient
 import kio.auth.sdk.AuthConfig
 import kio.auth.sdk.requireAuthUser
 import kio.shared.respondByContentType
@@ -34,7 +35,7 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
-context(repo: Repository, _: AuthConfig)
+context(repo: Repository, _: AuthConfig, _: AuthClient)
 fun Route.roomRoute() {
     route("rooms") {
         post { call -> call.handleCreateRoom() }

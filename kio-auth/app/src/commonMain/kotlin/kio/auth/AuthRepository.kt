@@ -1,18 +1,63 @@
 package kio.auth
 
-import kio.auth.sdk.AuthUser
+import kio.auth.internal.AuthUserRow
+import kio.auth.internal.PasskeyCredentialEntity
+import kio.auth.internal.ResetPasswordResult
+import kio.auth.internal.consumePasskeyChallenge
+import kio.auth.internal.createEmailVerification
+import kio.auth.internal.createPasskeyChallenge
+import kio.auth.internal.createSession
+import kio.auth.internal.createUser
+import kio.auth.internal.deletePasskeyCredential
+import kio.auth.internal.deleteSession
+import kio.auth.internal.findActiveUserIdBySessionId
+import kio.auth.internal.findUserById
+import kio.auth.internal.findUserByUsername
+import kio.auth.internal.findUserByVerifiedEmail
+import kio.auth.internal.getPasskeyCredentialById
+import kio.auth.internal.getPasskeyCredentialsByUserId
+import kio.auth.internal.hasRecentEmailVerification
+import kio.auth.internal.isEmailBoundByOtherUser
+import kio.auth.internal.resetPasswordWithEmailCode
+import kio.auth.internal.touchPasskeyCredentialUsage
+import kio.auth.internal.updateNickname
+import kio.auth.internal.updatePassword
+import kio.auth.internal.upsertPasskeyCredential
+import kio.auth.internal.verifyAndBindEmail
+import kio.auth.internal.verifyEmailLoginCode
 import kio.postgres.conn.PgConnectionPool
 import kio.postgres.conn.useConnection
 
 fun AuthRepository(pgPool: PgConnectionPool): AuthRepository = AuthRepositoryImpl(pgPool)
 
+data class AuthAccount(
+    val id: Long,
+    val username: String,
+    val nickname: String,
+    val passwordHash: String,
+    val status: String,
+    val email: String? = null,
+    val emailVerified: Boolean = false,
+)
+
+data class PasskeyCredential(
+    val credentialId: String,
+    val userId: Long,
+    val publicKeyX: String,
+    val publicKeyY: String,
+    val signCount: Long,
+    val label: String,
+    val createdAt: String,
+    val lastUsedAt: String?,
+)
+
 interface AuthRepository {
-    suspend fun createUser(username: String, passwordHash: String, nickname: String = username): AuthUserRow?
-    suspend fun findUserByUsername(username: String): AuthUserRow?
-    suspend fun findUserByVerifiedEmail(email: String): AuthUserRow?
-    suspend fun findUserById(userId: Long): AuthUserRow?
+    suspend fun createUser(username: String, passwordHash: String, nickname: String = username): AuthAccount?
+    suspend fun findUserByUsername(username: String): AuthAccount?
+    suspend fun findUserByVerifiedEmail(email: String): AuthAccount?
+    suspend fun findUserById(userId: Long): AuthAccount?
     suspend fun createSession(userId: Long, sessionId: String, ttlSeconds: Long)
-    suspend fun findActiveUserBySessionId(sessionId: String): AuthUser?
+    suspend fun findActiveUserIdBySessionId(sessionId: String): Long?
     suspend fun deleteSession(sessionId: String)
 
     suspend fun isEmailBoundByOtherUser(email: String, excludeUserId: Long): Boolean
@@ -39,9 +84,9 @@ interface AuthRepository {
 
     suspend fun createPasskeyChallenge(challenge: String, userId: Long?)
     suspend fun consumePasskeyChallenge(challenge: String, expectedUserId: Long? = null): Boolean
-    suspend fun getPasskeyCredentialById(credentialId: String): PasskeyCredentialEntity?
-    suspend fun getPasskeyCredentialsByUserId(userId: Long): List<PasskeyCredentialEntity>
-    suspend fun startPasskeyRegistration(userId: Long, challenge: String): List<PasskeyCredentialEntity>
+    suspend fun getPasskeyCredentialById(credentialId: String): PasskeyCredential?
+    suspend fun getPasskeyCredentialsByUserId(userId: Long): List<PasskeyCredential>
+    suspend fun startPasskeyRegistration(userId: Long, challenge: String): List<PasskeyCredential>
     suspend fun upsertPasskeyCredential(
         credentialId: String,
         userId: Long,
@@ -63,24 +108,24 @@ interface AuthRepository {
 private class AuthRepositoryImpl(
     private val pgPool: PgConnectionPool,
 ) : AuthRepository {
-    override suspend fun createUser(username: String, passwordHash: String, nickname: String): AuthUserRow? =
-        pgPool.useConnection { it.createUser(username, passwordHash, nickname) }
+    override suspend fun createUser(username: String, passwordHash: String, nickname: String): AuthAccount? =
+        pgPool.useConnection { it.createUser(username, passwordHash, nickname)?.toDomain() }
 
-    override suspend fun findUserByUsername(username: String): AuthUserRow? =
-        pgPool.useConnection { it.findUserByUsername(username) }
+    override suspend fun findUserByUsername(username: String): AuthAccount? =
+        pgPool.useConnection { it.findUserByUsername(username)?.toDomain() }
 
-    override suspend fun findUserByVerifiedEmail(email: String): AuthUserRow? =
-        pgPool.useConnection { it.findUserByVerifiedEmail(email) }
+    override suspend fun findUserByVerifiedEmail(email: String): AuthAccount? =
+        pgPool.useConnection { it.findUserByVerifiedEmail(email)?.toDomain() }
 
-    override suspend fun findUserById(userId: Long): AuthUserRow? =
-        pgPool.useConnection { it.findUserById(userId) }
+    override suspend fun findUserById(userId: Long): AuthAccount? =
+        pgPool.useConnection { it.findUserById(userId)?.toDomain() }
 
     override suspend fun createSession(userId: Long, sessionId: String, ttlSeconds: Long) {
         pgPool.useConnection { it.createSession(userId, sessionId, ttlSeconds) }
     }
 
-    override suspend fun findActiveUserBySessionId(sessionId: String): AuthUser? =
-        pgPool.useConnection { it.findActiveUserBySessionId(sessionId) }
+    override suspend fun findActiveUserIdBySessionId(sessionId: String): Long? =
+        pgPool.useConnection { it.findActiveUserIdBySessionId(sessionId) }
 
     override suspend fun deleteSession(sessionId: String) {
         pgPool.useConnection { it.deleteSession(sessionId) }
@@ -129,16 +174,16 @@ private class AuthRepositoryImpl(
     override suspend fun consumePasskeyChallenge(challenge: String, expectedUserId: Long?): Boolean =
         pgPool.useConnection { it.consumePasskeyChallenge(challenge, expectedUserId) }
 
-    override suspend fun getPasskeyCredentialById(credentialId: String): PasskeyCredentialEntity? =
-        pgPool.useConnection { it.getPasskeyCredentialById(credentialId) }
+    override suspend fun getPasskeyCredentialById(credentialId: String): PasskeyCredential? =
+        pgPool.useConnection { it.getPasskeyCredentialById(credentialId)?.toDomain() }
 
-    override suspend fun getPasskeyCredentialsByUserId(userId: Long): List<PasskeyCredentialEntity> =
-        pgPool.useConnection { it.getPasskeyCredentialsByUserId(userId) }
+    override suspend fun getPasskeyCredentialsByUserId(userId: Long): List<PasskeyCredential> =
+        pgPool.useConnection { it.getPasskeyCredentialsByUserId(userId).map { entity -> entity.toDomain() } }
 
-    override suspend fun startPasskeyRegistration(userId: Long, challenge: String): List<PasskeyCredentialEntity> =
+    override suspend fun startPasskeyRegistration(userId: Long, challenge: String): List<PasskeyCredential> =
         pgPool.useConnection {
             it.createPasskeyChallenge(challenge, userId = userId)
-            it.getPasskeyCredentialsByUserId(userId)
+            it.getPasskeyCredentialsByUserId(userId).map { entity -> entity.toDomain() }
         }
 
     override suspend fun upsertPasskeyCredential(
@@ -177,3 +222,24 @@ private class AuthRepositoryImpl(
     override suspend fun deletePasskeyCredential(credentialId: String, userId: Long): Boolean =
         pgPool.useConnection { it.deletePasskeyCredential(credentialId, userId) }
 }
+
+private fun AuthUserRow.toDomain() = AuthAccount(
+    id = id,
+    username = username,
+    nickname = nickname,
+    passwordHash = passwordHash,
+    status = status,
+    email = email,
+    emailVerified = emailVerified,
+)
+
+private fun PasskeyCredentialEntity.toDomain() = PasskeyCredential(
+    credentialId = credentialId,
+    userId = userId,
+    publicKeyX = publicKeyX,
+    publicKeyY = publicKeyY,
+    signCount = signCount,
+    label = label,
+    createdAt = createdAt.toString(),
+    lastUsedAt = lastUsedAt?.toString(),
+)

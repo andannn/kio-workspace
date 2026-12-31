@@ -1,6 +1,7 @@
 package kio.note
 
 import io.ktor.http.*
+import kio.auth.sdk.AuthClient
 import kio.auth.sdk.AuthConfig
 import kio.auth.sdk.requireAuthUser
 import kio.compression.writeZip
@@ -20,7 +21,7 @@ import kotlinx.html.title
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
-context(_: Repository, _: AuthConfig)
+context(_: Repository, _: AuthConfig, _: AuthClient)
 fun Route.notesRoute() {
     route("/notes") {
         post { call -> call.handleNewNote() }

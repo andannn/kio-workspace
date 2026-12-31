@@ -1,5 +1,6 @@
 package kio.note.page
 
+import kio.auth.sdk.AuthClient
 import kio.auth.sdk.AuthConfig
 import kio.auth.sdk.requireAuthUser
 import kio.http.CallContext
@@ -34,9 +35,10 @@ fun TagConsumer<*>.kNoteHead(title: String) {
     )
 }
 
-context(authConfig: AuthConfig)
+context(authConfig: AuthConfig, authClient: AuthClient)
 suspend fun CallContext.noteMainPage(noteId: Long? = null) {
     val authUser = requireAuthUser()
+    val profile = authClient.getUserProfile(authUser.userId)
     currentLogger().info("respond Main Page: noteId=$noteId")
     respondHtml {
         kNoteHead("Knote")
@@ -48,8 +50,8 @@ suspend fun CallContext.noteMainPage(noteId: Long? = null) {
                     noteId,
                     accountUrl = "${authConfig.authBaseUrl.trimEnd('/')}/account",
                     logoutUrl = "${authConfig.authBaseUrl.trimEnd('/')}/logout",
-                    nickname = authUser.nickname,
-                    username = authUser.username,
+                    nickname = profile?.nickname.orEmpty(),
+                    username = profile?.username,
                 )
             }
 

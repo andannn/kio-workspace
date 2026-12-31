@@ -1,5 +1,6 @@
 package kio.chat.page
 
+import kio.auth.sdk.AuthClient
 import kio.auth.sdk.AuthConfig
 import kio.auth.sdk.requireAuthUser
 import kio.chat.components.roomAsideMenu
@@ -18,9 +19,10 @@ fun TagConsumer<*>.chatHead(title: String) {
     )
 }
 
-context(authConfig: AuthConfig)
+context(authConfig: AuthConfig, authClient: AuthClient)
 suspend fun CallContext.chatMainPage(roomId: Long? = null) {
     val authUser = requireAuthUser()
+    val profile = authClient.getUserProfile(authUser.userId)
     respondHtml {
         chatHead("Kio Chat")
         body(classes = "app chat-body") {
@@ -33,8 +35,8 @@ suspend fun CallContext.chatMainPage(roomId: Long? = null) {
                     roomId,
                     accountUrl = "${authConfig.authBaseUrl.trimEnd('/')}/account",
                     logoutUrl = "${authConfig.authBaseUrl.trimEnd('/')}/logout",
-                    nickname = authUser.nickname,
-                    username = authUser.username,
+                    nickname = profile?.nickname.orEmpty(),
+                    username = profile?.username,
                 )
             }
             main(classes = "chat-layout") {

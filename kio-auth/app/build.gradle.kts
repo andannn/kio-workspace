@@ -32,7 +32,6 @@ kotlin {
         }
         commonMain.dependencies {
             implementation(project(":shared"))
-            implementation(project(":kio-auth:sdk"))
             implementation(libs.kio.http)
             implementation(libs.kio.compression)
             implementation(libs.hash.sha2)

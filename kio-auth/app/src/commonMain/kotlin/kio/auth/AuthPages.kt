@@ -2,7 +2,6 @@ package kio.auth
 
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodeURLParameter
-import kio.auth.sdk.AuthUser
 import kio.http.CallContext
 import kio.http.respondHtml
 import kio.shared.hxConfirm
@@ -459,8 +458,9 @@ suspend fun CallContext.authRegisterPage(
 }
 
 suspend fun CallContext.authAccountPage(
-    user: AuthUser,
-    passkeys: List<PasskeyCredentialEntity>,
+    username: String,
+    nickname: String,
+    passkeys: List<PasskeyCredential>,
     email: String? = null,
     emailVerified: Boolean = false,
     nicknameUpdated: Boolean = false,
@@ -495,7 +495,7 @@ suspend fun CallContext.authAccountPage(
                                 span(classes = "settings-row-title") { +"昵称" }
                             }
                             div(classes = "settings-row-trailing") {
-                                span(classes = "settings-row-value") { +user.nickname }
+                                span(classes = "settings-row-value") { +nickname }
                                 span(classes = "settings-chevron") {
                                     attributes["aria-hidden"] = "true"
                                     +"›"
@@ -506,7 +506,7 @@ suspend fun CallContext.authAccountPage(
                             div(classes = "settings-row-content") {
                                 span(classes = "settings-row-title") { +"用户名" }
                             }
-                            span(classes = "settings-row-value") { +"@${user.username}" }
+                            span(classes = "settings-row-value") { +"@$username" }
                         }
                         a(href = "/account/email", classes = "settings-row settings-row-link") {
                             div(classes = "settings-row-content") {
@@ -809,7 +809,7 @@ fun TagConsumer<*>.emailCodeVerifyForm(
 }
 
 suspend fun CallContext.authPasskeyPage(
-    passkeys: List<PasskeyCredentialEntity>,
+    passkeys: List<PasskeyCredential>,
 ) {
     respondHtml(status = HttpStatusCode.OK) {
         authHead("Passkey 管理 - Kio Auth")
@@ -848,7 +848,7 @@ suspend fun CallContext.authPasskeyPage(
     }
 }
 
-fun TagConsumer<*>.passkeyListItems(passkeys: List<PasskeyCredentialEntity>) {
+fun TagConsumer<*>.passkeyListItems(passkeys: List<PasskeyCredential>) {
     if (passkeys.isEmpty()) {
         div(classes = "settings-row") {
             span(classes = "settings-row-desc") { +"暂无已注册的 Passkey" }
@@ -857,8 +857,8 @@ fun TagConsumer<*>.passkeyListItems(passkeys: List<PasskeyCredentialEntity>) {
     }
     for (pk in passkeys) {
         val metaParts = buildList {
-            add("创建于 ${pk.createdAt.toString().take(10)}")
-            pk.lastUsedAt?.let { add("最近使用 ${it.toString().take(10)}") }
+            add("创建于 ${pk.createdAt.take(10)}")
+            pk.lastUsedAt?.let { add("最近使用 ${it.take(10)}") }
         }
         div(classes = "settings-row") {
             div(classes = "settings-row-content") {

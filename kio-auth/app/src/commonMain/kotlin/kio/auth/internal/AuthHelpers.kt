@@ -1,39 +1,30 @@
 package kio.auth.internal
 
-import io.ktor.http.ContentType
-import io.ktor.http.Cookie
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.encodeURLParameter
+import io.ktor.http.*
 import kio.auth.AuthRepository
-import kio.auth.sdk.AuthUser
 import kio.http.CallContext
 import kio.http.appendCookie
 import kio.http.requestCookies
 import kio.http.respond
-import kio.http.respondText
-import kio.shared.html
-import kotlinx.html.id
-import kotlinx.html.p
 
 internal const val SESSION_TTL_SECONDS = 30L * 24 * 60 * 60
 
 context(repo: AuthRepository)
-internal suspend fun CallContext.findSessionUser(): AuthUser? {
+internal suspend fun CallContext.findSessionUserId(): Long? {
     val sessionId = requestCookies()["session"]
     if (sessionId.isNullOrBlank()) return null
-    return repo.findActiveUserBySessionId(sessionId)
+    return repo.findActiveUserIdBySessionId(sessionId)
 }
 
 context(repo: AuthRepository)
-internal suspend fun CallContext.requirePageUser(redirectPath: String): AuthUser? {
-    val user = findSessionUser()
-    if (user == null) {
+internal suspend fun CallContext.requirePageUserId(redirectPath: String): Long? {
+    val userId = findSessionUserId()
+    if (userId == null) {
         val loginLocation = "/login?redirect=${redirectPath.encodeURLParameter()}"
         respond(HttpStatusCode.Found, configHeaders = { append("Location", loginLocation) })
         return null
     }
-    return user
+    return userId
 }
 
 internal fun CallContext.isApiClient(): Boolean {

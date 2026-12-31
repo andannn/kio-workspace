@@ -133,6 +133,22 @@ WHERE s.expires_at > NOW()
     """.trimIndent()
 )
 
+val migration_7 = Migration(
+    version = 7,
+    name = "slim_active_sessions_view",
+    sql = """
+DROP VIEW IF EXISTS active_sessions;
+CREATE VIEW active_sessions AS
+SELECT
+    s.id AS session_id,
+    u.id AS user_id
+FROM sessions s
+JOIN users u ON u.id = s.user_id
+WHERE s.expires_at > NOW()
+  AND u.status = 'ACTIVE';
+    """.trimIndent()
+)
+
 val migrations = listOf(
     migration_1,
     migration_2,
@@ -140,4 +156,5 @@ val migrations = listOf(
     migration_4,
     migration_5,
     migration_6,
+    migration_7,
 )
