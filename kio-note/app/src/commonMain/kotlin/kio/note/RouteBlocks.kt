@@ -36,6 +36,7 @@ fun Route.noteBlockOperations() {
             post("after") { call -> call.handleAddBlockAfter() }
             post("import-markdown") { call -> call.handleImportMarkdownAfter() }
             post("type") { call -> call.handleChangeTextBlockType() }
+            post("change-type") { call -> call.handleChangeBlockType() }
             post("checkbox") { call -> call.handleChangeCheckBox() }
             post("indent") { call -> call.handleChangeBlockIndent() }
         }
@@ -271,6 +272,39 @@ private suspend fun CallContext.handleChangeTextBlockType() {
         return
     }
 
+    respondUpdatedBlock(noteId, noteBlockId, blockType, content, extra)
+}
+
+context(repo: Repository)
+private suspend fun CallContext.handleChangeBlockType() {
+    val typeParam = requestParameters["type"]
+    val textContent = receiveFormParameters()["text"]
+    val noteId = requireNoteId()
+    val noteBlockId = requireBlockId()
+
+    val blockType = typeParam?.let(BlockType::parse)
+    if (blockType == null) {
+        respond(HttpStatusCode.BadRequest, "block type invalid. $typeParam")
+        return
+    }
+
+    currentLogger().info("trying to change block type for noteId=$noteId, noteBlock=$noteBlockId, type=$blockType")
+
+    val content = when (blockType) {
+        BlockType.HR, BlockType.IMAGE, BlockType.TABLE -> ""
+        else -> textContent ?: ""
+    }
+    respondUpdatedBlock(noteId, noteBlockId, blockType, content, null)
+}
+
+context(repo: Repository)
+private suspend fun CallContext.respondUpdatedBlock(
+    noteId: Long,
+    noteBlockId: Long,
+    blockType: BlockType,
+    content: String,
+    extra: Any?
+) {
     val block = repo.updateNoteBlock(userId = requireAuthUser().userId, noteId, noteBlockId, blockType, content, extra)
     if (block == null) {
         respond(HttpStatusCode.NotFound)

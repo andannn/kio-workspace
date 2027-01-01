@@ -772,16 +772,19 @@ private fun TagConsumer<*>.addBlockMenu(
     dropdownMenu(
         menuClasses = "menu block-menu",
         trigger = {
-            attributes["aria-label"] = "添加内容块"
-            +"+"
+            attributes["aria-label"] = "修改内容块"
+            unsafe {
+                raw("""<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>""")
+            }
         },
     ) {
         blockTypes.forEach { item ->
-            button(classes = "menu-item") {
-                hxPost = "/notes/$noteId/blocks/$blockId/after?type=$item"
+            button(classes = "menu-item", type = ButtonType.button) {
+                hxPost = "/notes/$noteId/blocks/$blockId/change-type?type=$item"
 
                 hxTarget = "#$blockContainerId"
-                hxSwap = "afterend"
+                hxSwap = "outerHTML"
+                hxInclude = "#block-input-$blockId"
                 attributes["onclick"] = "closeMenu(this)"
 
                 when (item) {
