@@ -3,6 +3,7 @@ package kio.note.components
 import kio.note.domain.Note
 import kio.note.domain.NoteBlock
 import kio.note.domain.NoteFolder
+import kio.shared.SlashCommandItem
 import kio.shared.dropdownMenu
 import kio.shared.hxDelete
 import kio.shared.hxGet
@@ -21,7 +22,33 @@ import kio.shared.sideMenuItem
 import kio.shared.sideMenuLink
 import kio.shared.sidebarHeader
 import kio.shared.sidebarIconButton
+import kio.shared.slashCommandMenu
 import kotlinx.html.*
+
+private val noteBlockSlashCommands = listOf(
+    SlashCommandItem("text", "正文", "/text", listOf("text", "p", "paragraph", "zw")),
+    SlashCommandItem("h1", "一级标题", "/h1", listOf("h1", "heading1", "title")),
+    SlashCommandItem("h2", "二级标题", "/h2", listOf("h2", "heading2")),
+    SlashCommandItem("h3", "三级标题", "/h3", listOf("h3", "heading3")),
+    SlashCommandItem("h4", "四级标题", "/h4", listOf("h4", "heading4")),
+    SlashCommandItem("h5", "五级标题", "/h5", listOf("h5", "heading5")),
+    SlashCommandItem("h6", "六级标题", "/h6", listOf("h6", "heading6")),
+    SlashCommandItem("task_list_item", "待办事项", "/todo", listOf("todo", "task", "checkbox", "db")),
+    SlashCommandItem("bullet_list_item", "无序列表", "/ul", listOf("ul", "bullet", "list")),
+    SlashCommandItem("ordered_list_item", "有序列表", "/ol", listOf("ol", "ordered", "number", "list")),
+    SlashCommandItem("code", "代码块", "/code", listOf("code", "pre", "snippet")),
+    SlashCommandItem("quote", "引用", "/quote", listOf("quote", "blockquote")),
+    SlashCommandItem("hr", "分割线", "/hr", listOf("hr", "divider", "line")),
+    SlashCommandItem("table", "表格", "/table", listOf("table", "grid")),
+    SlashCommandItem("image", "图片", "/img", listOf("img", "image", "pic", "photo")),
+    SlashCommandItem("import_file", "从文件导入 Markdown", "/file", listOf("import", "file", "markdown", "md")),
+    SlashCommandItem("import_clipboard", "从剪贴板导入 Markdown", "/paste", listOf("import", "clipboard", "paste", "markdown", "md")),
+    SlashCommandItem("delete", "删除", "/del", listOf("del", "delete", "remove"), danger = true),
+)
+
+fun FlowContent.noteSlashCommandMenu() {
+    slashCommandMenu(items = noteBlockSlashCommands)
+}
 
 fun TagConsumer<*>.noteMainContentEmpty() {
     p(classes = "note-editor-empty") { +"请选择一篇笔记" }
@@ -632,7 +659,7 @@ private fun TagConsumer<*>.textNoteBlock(
         id = "block-input-${block.blockId}"
         this.autoFocus = autoFocus
         if (block is NoteBlock.Text.Content) {
-            placeholder = "写点什么..."
+            placeholder = "输入 / 呼出指令..."
         }
 
         rows = "1"
@@ -662,6 +689,7 @@ private val blockTypes = listOf(
     "task_list_item",
     "bullet_list_item",
     "ordered_list_item",
+    "code",
     "hr",
     "quote",
     "table",
@@ -799,6 +827,7 @@ private fun TagConsumer<*>.addBlockMenu(
                     "task_list_item" -> +"待办事项"
                     "bullet_list_item" -> +"无序列表"
                     "ordered_list_item" -> +"有序列表"
+                    "code" -> +"代码块"
                     "hr" -> +"分割线"
                     "quote" -> +"引用"
                     "table" -> +"表格"
@@ -820,6 +849,13 @@ private fun TagConsumer<*>.addBlockMenu(
         button(classes = "menu-item", type = ButtonType.button) {
             attributes["onclick"] = "importMarkdownFromClipboard(this, $noteId, $blockId)"
             +"从剪贴板导入 Markdown"
+        }
+
+        hr {}
+
+        button(classes = "menu-item menu-item-danger", type = ButtonType.button) {
+            attributes["onclick"] = "closeMenu(this); deleteBlock(this, $noteId, $blockId)"
+            +"删除"
         }
     }
 }

@@ -10,6 +10,7 @@ import kio.logger.info
 import kio.note.components.noteAsideMenu
 import kio.note.components.noteContent
 import kio.note.components.noteMainContentEmpty
+import kio.note.components.noteSlashCommandMenu
 import kio.note.util.Config
 import kio.shared.hxGet
 import kio.shared.hxPushUrl
@@ -31,7 +32,8 @@ fun TagConsumer<*>.kNoteHead(title: String) {
     kioHead(
         title = title,
         stylesheets = listOf(Config.APP_CSS, Config.HIGHLIGHT_CSS),
-        scripts = listOf(Config.HTMX_MIN_JS, Config.APP_JS, Config.HIGHLIGHT_JS),
+        scripts = listOf(Config.HTMX_MIN_JS, Config.HIGHLIGHT_JS),
+        deferScripts = listOf(Config.APP_JS),
     )
 }
 
@@ -71,6 +73,8 @@ suspend fun CallContext.noteMainPage(noteId: Long? = null) {
                     }
                 }
             }
+
+            noteSlashCommandMenu()
         }
     }
 }

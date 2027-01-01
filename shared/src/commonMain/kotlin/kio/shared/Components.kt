@@ -315,3 +315,53 @@ fun FlowContent.sideInlineEditorInput(
         block()
     }
 }
+
+data class SlashCommandItem(
+    val id: String,
+    val label: String,
+    val hint: String = "/$id",
+    val keywords: List<String> = emptyList(),
+    val danger: Boolean = false,
+)
+
+fun TagConsumer<*>.slashCommandMenu(
+    items: List<SlashCommandItem>,
+    id: String = "slash-command-menu",
+    emptyText: String = "无匹配指令",
+) {
+    div(classes = "slash-command-menu") {
+        this.id = id
+        attributes["popover"] = "manual"
+        attributes["role"] = "listbox"
+
+        items.forEach { item ->
+            val classes = if (item.danger) {
+                "slash-command-item slash-command-item-danger"
+            } else {
+                "slash-command-item"
+            }
+            button(classes = classes, type = ButtonType.button) {
+                attributes["role"] = "option"
+                attributes["aria-selected"] = "false"
+                attributes["data-command-id"] = item.id
+                attributes["data-label"] = item.label
+                attributes["data-hint"] = item.hint
+                attributes["data-keywords"] = item.keywords.joinToString(",")
+
+                span(classes = "slash-command-label") { +item.label }
+                span(classes = "slash-command-hint") { +item.hint }
+            }
+        }
+
+        div(classes = "slash-command-empty") {
+            attributes["hidden"] = "hidden"
+            +emptyText
+        }
+    }
+}
+
+fun FlowContent.slashCommandMenu(
+    items: List<SlashCommandItem>,
+    id: String = "slash-command-menu",
+    emptyText: String = "无匹配指令",
+) = consumer.slashCommandMenu(items = items, id = id, emptyText = emptyText)

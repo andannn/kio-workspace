@@ -205,6 +205,10 @@ function handleTextBlockKeyDown(event, input) {
     if (event.isComposing) return
     if (event.target.classList.contains('table-cell-input')) return
 
+    if (noteSlashCommand.handleKeyDown(event, input)) {
+        return
+    }
+
     if (input.classList.contains('code-block')) {
         handleCodeBlockKeyDown(event, input)
         return
@@ -351,7 +355,7 @@ function convertBlockToPlainText(input) {
 function handleCodeBlockKeyDown(event, input) {
     const isEditing = input.classList.contains('is-editing')
     if (isEditing) {
-        if (event.shiftKey && event.key === 'Enter') {
+        if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault()
             addTextBlockAfter(input, input.dataset.noteId, input.dataset.blockId)
         }
@@ -732,3 +736,43 @@ function importMarkdownText(element, noteId, blockId, markdown) {
         }
     )
 }
+
+function executeNoteBlockCommand(commandId, input) {
+    const currentBlock = getBlockContainer(input)
+    const noteId = input.dataset.noteId
+    const blockId = input.dataset.blockId
+
+    if (!currentBlock || !noteId || !blockId) return
+
+    if (commandId === 'delete') {
+        deleteBlock(input, noteId, blockId)
+        return
+    }
+
+    if (commandId === 'import_file') {
+        input.value = ''
+        currentBlock.querySelector('.block-menu input[type="file"]')?.click()
+        return
+    }
+
+    if (commandId === 'import_clipboard') {
+        input.value = ''
+        importMarkdownFromClipboard(input, noteId, blockId)
+        return
+    }
+
+    htmx.ajax(
+        'POST',
+        `/notes/${noteId}/blocks/${blockId}/change-type?type=${commandId}`,
+        {
+            target: `#${currentBlock.id}`,
+            swap: 'outerHTML',
+            values: { text: '' },
+        }
+    )
+}
+
+const noteSlashCommand = createSlashCommandMenu({
+    selector: '.text-block',
+    onExecute: executeNoteBlockCommand,
+})
