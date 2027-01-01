@@ -145,7 +145,10 @@ function deleteBlock(element, noteId, blockId) {
         return
     }
 
+    const hadFocus = currentBlock.contains(document.activeElement) || document.activeElement === document.body
     const previousBlock = currentBlock.previousElementSibling
+    const nextBlock = currentBlock.nextElementSibling
+    const titleInput = currentBlock.closest('.note-document')?.querySelector('.note-title')
 
     return htmx.ajax(
         'DELETE',
@@ -155,7 +158,15 @@ function deleteBlock(element, noteId, blockId) {
             swap: 'delete'
         }
     ).then(() => {
-        focusBlock(previousBlock, 'end')
+        if (hadFocus) {
+            if (previousBlock) {
+                focusBlock(previousBlock, 'end')
+            } else if (nextBlock) {
+                focusBlock(nextBlock, 'start')
+            } else {
+                focusInput(titleInput, 'end')
+            }
+        }
         updateOrderedListNumbers()
     })
 }
@@ -303,11 +314,6 @@ function handleCommonTextKeyDown(event, input) {
     const currentBlock = getBlockContainer(input)
 
     if (event.key === 'Backspace' && input.value === '') {
-        const blocks = currentBlock?.parentElement
-        if (!blocks || blocks.querySelectorAll('.note-block').length === 1) {
-            return
-        }
-
         event.preventDefault()
         deleteBlock(input, noteId, blockId)
         return

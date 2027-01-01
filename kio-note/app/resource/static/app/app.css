@@ -263,37 +263,6 @@ hr {
     width: 40px;
 }
 
-.empty-note-add-block {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    align-self: flex-start;
-    padding: 8px 14px;
-    border: 1px dashed var(--border-dashed);
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--text-muted);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    transition:
-        background-color var(--transition-fast),
-        border-color var(--transition-fast),
-        color var(--transition-fast);
-}
-
-.empty-note-add-block:hover {
-    border-color: var(--border-dashed-hover);
-    background: var(--hover-bg);
-    color: var(--text-primary);
-}
-
-.empty-note-add-block:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 2px;
-}
-
 /* Text blocks */
 
 .text-block {

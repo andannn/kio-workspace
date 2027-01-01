@@ -253,12 +253,8 @@ fun TagConsumer<*>.noteContent(note: Note, focusTitle: Boolean = false) {
         div(classes = "note-blocks") {
             id = "note-blocks-${note.id}"
 
-            if (note.blocks.isEmpty()) {
-                emptyNoteBlocks(note.id)
-            } else {
-                note.blocks.forEach { block ->
-                    noteBlock(note.id, block, autoFocus = false)
-                }
+            note.blocks.forEach { block ->
+                noteBlock(note.id, block, autoFocus = false)
             }
         }
     }
@@ -304,16 +300,6 @@ fun TagConsumer<*>.noteBlock(noteId: Long, block: NoteBlock, autoFocus: Boolean 
         }
 
         addBlockMenu(blockContainerId, noteId, block.blockId)
-    }
-}
-
-private fun TagConsumer<*>.emptyNoteBlocks(noteId: Long) {
-    button(classes = "empty-note-add-block") {
-        hxPost = "/notes/$noteId/blocks?type=text"
-        hxTarget = "#note-blocks-$noteId"
-        hxSwap = "innerHTML"
-
-        +"＋ 添加内容块"
     }
 }
 
@@ -384,14 +370,6 @@ private fun TagConsumer<*>.imageNoteBlock(
 
                     +"替换"
                 }
-            }
-
-            button(classes = "block-toolbar-action") {
-                hxDelete = "/notes/$noteId/blocks/${block.blockId}"
-                hxTarget = "#$blockContainerId"
-                hxSwap = "delete"
-
-                +"删除"
             }
         }
     }
