@@ -70,23 +70,6 @@ enum class BlockType {
     TABLE,
     ;
 
-    fun isTextBlock(): Boolean {
-        return this == H1 ||
-                this == H2 ||
-                this == H3 ||
-                this == H4 ||
-                this == H5 ||
-                this == H6 ||
-                this == TEXT ||
-                this == CODE ||
-                this == TASK_LIST_ITEM ||
-                this == BULLET_LIST_ITEM ||
-                this == ORDERED_LIST_ITEM ||
-                this == HR ||
-                this == QUOTE ||
-                this == TABLE
-    }
-
     companion object {
         fun parse(value: String): BlockType? {
             return BlockType.entries.firstOrNull { it.name == value.uppercase() }

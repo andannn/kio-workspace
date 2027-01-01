@@ -18,7 +18,6 @@ import kio.logger.info
 import kio.note.components.noteBlock
 import kio.note.domain.BlockType
 import kio.note.domain.Repository
-import kio.note.domain.encodeTableRowsJson
 import kio.note.util.parseMarkdownBlocks
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
@@ -35,7 +34,6 @@ fun Route.noteBlockOperations() {
             post("paste-image") { call -> call.handlePasteImageToTextBlock() }
             post("after") { call -> call.handleAddBlockAfter() }
             post("import-markdown") { call -> call.handleImportMarkdownAfter() }
-            post("type") { call -> call.handleChangeTextBlockType() }
             post("change-type") { call -> call.handleChangeBlockType() }
             post("checkbox") { call -> call.handleChangeCheckBox() }
             post("indent") { call -> call.handleChangeBlockIndent() }
@@ -254,28 +252,6 @@ private suspend fun CallContext.handleChangeBlockIndent() {
 }
 
 context(repo: Repository)
-private suspend fun CallContext.handleChangeTextBlockType() {
-    val formParams = receiveFormParameters()
-    val textContent = formParams["text"]
-    val noteId = requireNoteId()
-    val noteBlockId = requireBlockId()
-
-    currentLogger().info("trying to change text block type for noteId=$noteId, noteBlock=$noteBlockId")
-
-    if (textContent == null) {
-        respond(HttpStatusCode.BadRequest, "text content is null")
-        return
-    }
-    val (blockType, content, extra) = parseBlockTypeAndTextContent(textContent)
-    if (blockType == null || !blockType.isTextBlock()) {
-        respond(HttpStatusCode.BadRequest, "block type invalid. $blockType")
-        return
-    }
-
-    respondUpdatedBlock(noteId, noteBlockId, blockType, content, extra)
-}
-
-context(repo: Repository)
 private suspend fun CallContext.handleChangeBlockType() {
     val typeParam = requestParameters["type"]
     val textContent = receiveFormParameters()["text"]
@@ -314,38 +290,4 @@ private suspend fun CallContext.respondUpdatedBlock(
     respondHtml {
         noteBlock(noteId, block, autoFocus = true)
     }
-}
-
-private fun parseBlockTypeAndTextContent(text: String): Triple<BlockType?, String, Any?> {
-    return when {
-        text.startsWith("######") -> Triple(BlockType.H6, text.removePrefix("######"), null)
-        text.startsWith("#####") -> Triple(BlockType.H5, text.removePrefix("#####"), null)
-        text.startsWith("####") -> Triple(BlockType.H4, text.removePrefix("####"), null)
-        text.startsWith("###") -> Triple(BlockType.H3, text.removePrefix("###"), null)
-        text.startsWith("##") -> Triple(BlockType.H2, text.removePrefix("##"), null)
-        text.startsWith("#") -> Triple(BlockType.H1, text.removePrefix("#"), null)
-        text.startsWith("[x]") -> Triple(BlockType.TASK_LIST_ITEM, text.removePrefix("[x]"), true)
-        text.startsWith("[ ]") -> Triple(BlockType.TASK_LIST_ITEM, text.removePrefix("[ ]"), false)
-        text.startsWith("```") -> Triple(BlockType.CODE, text.removePrefix("```"), null)
-        text == "---" -> Triple(BlockType.HR, "", null)
-        text.startsWith("-") -> Triple(BlockType.BULLET_LIST_ITEM, text.removePrefix("-").removePrefix(" "), null)
-        orderedListPrefixRegex.containsMatchIn(text) -> Triple(
-            BlockType.ORDERED_LIST_ITEM,
-            text.replaceFirst(orderedListPrefixRegex, ""),
-            null
-        )
-        text.startsWith(">") -> Triple(BlockType.QUOTE, text.removePrefix(">").removePrefix(" "), null)
-        tablePipeShortcutRegex.matches(text) -> Triple(BlockType.TABLE, parsePipeRowToTableJson(text), null)
-        else -> Triple(BlockType.TEXT, text, null)
-    }
-}
-
-private val orderedListPrefixRegex = Regex("""^\d+\. ?""")
-private val tablePipeShortcutRegex = Regex("""^\|.+\|$""")
-
-private fun parsePipeRowToTableJson(text: String): String {
-    val header = text.removePrefix("|").removeSuffix("|").split("|").map { it.trim() }
-        .ifEmpty { listOf("", "") }
-    val emptyRow = List(header.size) { "" }
-    return encodeTableRowsJson(listOf(header, emptyRow))
 }

@@ -236,7 +236,7 @@ function handleTextBlockKeyDown(event, input) {
         return
     }
 
-    handlePlainTextBlockKeyDown(event, input)
+    handleCommonTextKeyDown(event, input)
 }
 
 function handleListKeyDown(event, input, listType) {
@@ -299,15 +299,6 @@ function handleTaskListKeyDown(event, input) {
     handleCommonTextKeyDown(event, input)
 }
 
-function handlePlainTextBlockKeyDown(event, input) {
-    if (event.key === ' ' && handleMarkdownBlockShortcut(input)) {
-        event.preventDefault()
-        return
-    }
-
-    handleCommonTextKeyDown(event, input)
-}
-
 function handleCommonTextKeyDown(event, input) {
     const noteId = input.dataset.noteId
     const blockId = input.dataset.blockId
@@ -346,7 +337,7 @@ function convertBlockToPlainText(input) {
 
     htmx.ajax(
         'POST',
-        `/notes/${input.dataset.noteId}/blocks/${input.dataset.blockId}/type`,
+        `/notes/${input.dataset.noteId}/blocks/${input.dataset.blockId}/change-type?type=text`,
         {
             target: `#${currentBlock.id}`,
             swap: 'outerHTML',
@@ -447,54 +438,6 @@ function updateOrderedListNumbers() {
             }
         })
     })
-}
-
-function handleMarkdownBlockShortcut(textarea) {
-    if (textarea.selectionStart !== textarea.selectionEnd) return false
-
-    const value = textarea.value
-    const prefix = value.slice(0, textarea.selectionStart)
-    const markdownMarks = [
-        { mark: "######" },
-        { mark: "#####" },
-        { mark: "####" },
-        { mark: "###" },
-        { mark: "##" },
-        { mark: "#" },
-        { mark: "[x]" },
-        { mark: "[ ]" },
-        { mark: "```" },
-        { mark: "-", exact: true },
-        { mark: ">", exact: true },
-        { mark: /^\d+\.$/, regex: true },
-        { mark: /^\|.+\|$/, regex: true },
-        { mark: "---", exact: true, fullLine: true },
-    ]
-
-    const matched = markdownMarks.find(({ mark, exact, regex, fullLine }) => {
-        if (fullLine) return value === mark
-        if (regex) return mark.test(prefix)
-        return exact ? prefix === mark : prefix.startsWith(mark)
-    })
-    if (!matched) return false
-
-    const noteId = textarea.dataset.noteId
-    const blockId = textarea.dataset.blockId
-    const containerId = getBlockContainer(textarea).id
-
-    htmx.ajax(
-        "POST",
-        `/notes/${noteId}/blocks/${blockId}/type`,
-        {
-            target: `#${containerId}`,
-            swap: "outerHTML",
-            values: {
-                text: value,
-            },
-        }
-    )
-
-    return true
 }
 
 function highlightCodeBlocks() {
