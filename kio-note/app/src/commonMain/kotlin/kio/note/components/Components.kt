@@ -290,17 +290,22 @@ fun TagConsumer<*>.noteItem(
     }
 }
 
-fun TagConsumer<*>.noteContent(note: Note, focusTitle: Boolean = false) {
+fun TagConsumer<*>.noteContent(note: Note, focusTitle: Boolean = false, readOnly: Boolean = false) {
     article(classes = "note-document") {
-        hiddenInput {
-            id = "current-note-id"
-            name = "currentNoteId"
-            value = note.id.toString()
+        if (!readOnly) {
+            hiddenInput {
+                id = "current-note-id"
+                name = "currentNoteId"
+                value = note.id.toString()
+            }
         }
 
         div(classes = "note-header") {
-            textArea(classes = "note-title") {
-                rows = "1"
+            noteTextElement(
+                classes = "note-title",
+                text = note.title,
+                readOnly = readOnly,
+            ) {
                 name = "title"
                 hxPatch = "/notes/${note.id}/title"
                 hxTrigger = "input changed delay:500ms"
@@ -311,7 +316,6 @@ fun TagConsumer<*>.noteContent(note: Note, focusTitle: Boolean = false) {
                 if (focusTitle) {
                     attributes["onfocus"] = "this.select(); this.removeAttribute('onfocus')"
                 }
-                +note.title
             }
         }
 
@@ -319,52 +323,104 @@ fun TagConsumer<*>.noteContent(note: Note, focusTitle: Boolean = false) {
             id = "note-blocks-${note.id}"
 
             note.blocks.forEach { block ->
-                noteBlock(note.id, block, autoFocus = false)
+                noteBlock(note.id, block, autoFocus = false, readOnly = readOnly)
             }
         }
     }
 }
 
-fun TagConsumer<*>.noteBlock(noteId: Long, block: NoteBlock, autoFocus: Boolean = false) {
+fun TagConsumer<*>.noteBlock(
+    noteId: Long,
+    block: NoteBlock,
+    autoFocus: Boolean = false,
+    readOnly: Boolean = false,
+) {
     div(classes = "note-block") {
         val blockContainerId = "block-${block.blockId}"
         id = blockContainerId
 
         when (block) {
             is NoteBlock.Text -> {
-                textNoteBlock(noteId, block, autoFocus)
+                textNoteBlock(noteId, block, autoFocus, readOnly)
             }
 
             is NoteBlock.Image -> {
-                imageNoteBlock(blockContainerId, noteId, block, autoFocus)
+                imageNoteBlock(blockContainerId, noteId, block, autoFocus, readOnly)
             }
 
             is NoteBlock.TaskListItem -> {
-                taskListItemBlock(noteId, block, autoFocus)
+                taskListItemBlock(noteId, block, autoFocus, readOnly)
             }
 
             is NoteBlock.BulletListItem -> {
-                bulletListItemBlock(noteId, block, autoFocus)
+                bulletListItemBlock(noteId, block, autoFocus, readOnly)
             }
 
             is NoteBlock.OrderedListItem -> {
-                orderedListItemBlock(noteId, block, autoFocus)
+                orderedListItemBlock(noteId, block, autoFocus, readOnly)
             }
 
             is NoteBlock.Code -> {
-                codeNoteBlock(noteId, block, autoFocus)
+                codeNoteBlock(noteId, block, autoFocus, readOnly)
             }
 
             is NoteBlock.Hr -> {
-                hrNoteBlock(noteId, block, autoFocus)
+                hrNoteBlock(noteId, block, autoFocus, readOnly)
             }
 
             is NoteBlock.Table -> {
-                tableNoteBlock(noteId, block, autoFocus)
+                tableNoteBlock(noteId, block, autoFocus, readOnly)
             }
         }
 
-        addBlockMenu(blockContainerId, noteId, block.blockId)
+        if (!readOnly) {
+            addBlockMenu(blockContainerId, noteId, block.blockId)
+        }
+    }
+}
+
+private fun TagConsumer<*>.noteTextElement(
+    classes: String,
+    text: String,
+    readOnly: Boolean,
+    configureEditable: (TEXTAREA.() -> Unit)? = null,
+) {
+    if (readOnly) {
+        div(classes = classes) {
+            attributes["style"] = "white-space: pre-wrap;"
+            +text
+        }
+    } else {
+        textArea(classes = classes) {
+            rows = "1"
+            configureEditable?.invoke(this)
+            +text
+        }
+    }
+}
+
+private fun TagConsumer<*>.noteBlockText(
+    noteId: Long,
+    blockId: Long,
+    classes: String,
+    text: String,
+    autoFocus: Boolean,
+    readOnly: Boolean,
+    placeholderText: String? = null,
+) {
+    noteTextElement(classes = classes, text = text, readOnly = readOnly) {
+        id = "block-input-$blockId"
+        this.autoFocus = autoFocus
+        if (placeholderText != null) {
+            placeholder = placeholderText
+        }
+        name = "text"
+        hxPost = "/notes/$noteId/blocks/$blockId/text"
+        hxTrigger = "input changed delay:1s"
+        hxSwap = "none"
+        attributes["data-note-id"] = noteId.toString()
+        attributes["data-block-id"] = blockId.toString()
+        attributes["onkeydown"] = "handleTextBlockKeyDown(event, this)"
     }
 }
 
@@ -373,48 +429,53 @@ private fun TagConsumer<*>.imageNoteBlock(
     noteId: Long,
     block: NoteBlock.Image,
     autoFocus: Boolean = false,
+    readOnly: Boolean = false,
 ) {
     div(classes = "image-block-content") {
-        attributes["tabindex"] = "-1"
-        attributes["onclick"] = "this.focus()"
+        if (!readOnly) {
+            attributes["tabindex"] = "-1"
+            attributes["onclick"] = "this.focus()"
 
-        attributes["data-note-id"] = noteId.toString()
-        attributes["data-block-id"] = block.blockId.toString()
+            attributes["data-note-id"] = noteId.toString()
+            attributes["data-block-id"] = block.blockId.toString()
 
-        attributes["onkeydown"] = "handleTextBlockKeyDown(event, this)"
+            attributes["onkeydown"] = "handleTextBlockKeyDown(event, this)"
 
-        if (autoFocus) {
-            attributes["autofocus"] = "autofocus"
+            if (autoFocus) {
+                attributes["autofocus"] = "autofocus"
+            }
         }
 
         if (block.url == null) {
-            label(classes = "image-upload") {
-                input(classes = "image-upload-input") {
-                    type = InputType.file
-                    name = "image"
-                    accept = "image/*"
+            if (!readOnly) {
+                label(classes = "image-upload") {
+                    input(classes = "image-upload-input") {
+                        type = InputType.file
+                        name = "image"
+                        accept = "image/*"
 
-                    hxPost = "/notes/$noteId/blocks/${block.blockId}/upload-image"
-                    hxTrigger = "change"
-                    hxTarget = "#$blockContainerId"
-                    hxSwap = "outerHTML"
-                    hxIndicator = "closest .image-block-content"
+                        hxPost = "/notes/$noteId/blocks/${block.blockId}/upload-image"
+                        hxTrigger = "change"
+                        hxTarget = "#$blockContainerId"
+                        hxSwap = "outerHTML"
+                        hxIndicator = "closest .image-block-content"
 
-                    attributes["hx-encoding"] = "multipart/form-data"
-                }
+                        attributes["hx-encoding"] = "multipart/form-data"
+                    }
 
-                span(classes = "image-upload-icon") {
-                    +"＋"
-                }
+                    span(classes = "image-upload-icon") {
+                        +"＋"
+                    }
 
-                span(classes = "image-upload-text") {
-                    +"添加图片"
-                }
+                    span(classes = "image-upload-text") {
+                        +"添加图片"
+                    }
 
-                span(classes = "image-upload-loading") {
-                    span(classes = "image-upload-spinner")
-                    span(classes = "image-upload-loading-text") {
-                        +"上传中..."
+                    span(classes = "image-upload-loading") {
+                        span(classes = "image-upload-spinner")
+                        span(classes = "image-upload-loading-text") {
+                            +"上传中..."
+                        }
                     }
                 }
             }
@@ -424,32 +485,36 @@ private fun TagConsumer<*>.imageNoteBlock(
                 src = block.url,
             )
 
-            div(classes = "image-block-loading-overlay") {
-                span(classes = "image-upload-spinner")
-                span(classes = "image-upload-loading-text") {
-                    +"上传中..."
+            if (!readOnly) {
+                div(classes = "image-block-loading-overlay") {
+                    span(classes = "image-upload-spinner")
+                    span(classes = "image-upload-loading-text") {
+                        +"上传中..."
+                    }
                 }
             }
         }
 
-        div(classes = "block-toolbar") {
-            if (block.url != null) {
-                label(classes = "block-toolbar-action") {
-                    input(classes = "image-upload-input") {
-                        type = InputType.file
-                        name = "image"
-                        accept = "image/*"
+        if (!readOnly) {
+            div(classes = "block-toolbar") {
+                if (block.url != null) {
+                    label(classes = "block-toolbar-action") {
+                        input(classes = "image-upload-input") {
+                            type = InputType.file
+                            name = "image"
+                            accept = "image/*"
 
-                        hxPost = "/notes/$noteId/blocks/${block.blockId}/image"
-                        hxTrigger = "change"
-                        hxTarget = "#$blockContainerId"
-                        hxSwap = "outerHTML"
-                        hxIndicator = "closest .image-block-content"
+                            hxPost = "/notes/$noteId/blocks/${block.blockId}/image"
+                            hxTrigger = "change"
+                            hxTarget = "#$blockContainerId"
+                            hxSwap = "outerHTML"
+                            hxIndicator = "closest .image-block-content"
 
-                        attributes["hx-encoding"] = "multipart/form-data"
+                            attributes["hx-encoding"] = "multipart/form-data"
+                        }
+
+                        +"替换"
                     }
-
-                    +"替换"
                 }
             }
         }
@@ -460,34 +525,31 @@ private fun TagConsumer<*>.taskListItemBlock(
     noteId: Long,
     block: NoteBlock.TaskListItem,
     autoFocus: Boolean = false,
+    readOnly: Boolean = false,
 ) {
     div(classes = "task-list-item") {
         input(type = InputType.checkBox, classes = "task-list-checkbox") {
-            hxPost = "/notes/$noteId/blocks/${block.blockId}/checkbox"
-            hxTrigger = "change"
-            hxVals = "js:{check: this.checked}"
-            hxSwap = "none"
+            if (readOnly) {
+                disabled = true
+            } else {
+                hxPost = "/notes/$noteId/blocks/${block.blockId}/checkbox"
+                hxTrigger = "change"
+                hxVals = "js:{check: this.checked}"
+                hxSwap = "none"
+            }
 
             checked = block.checked
             attributes["aria-label"] = "标记任务为已完成"
         }
 
-        textArea(classes = "text-block text-content task-list-text") {
-            id = "block-input-${block.blockId}"
-            this.autoFocus = autoFocus
-            rows = "1"
-            name = "text"
-            hxPost = "/notes/$noteId/blocks/${block.blockId}/text"
-            hxTrigger = "input changed delay:1s"
-            hxSwap = "none"
-
-            attributes["data-note-id"] = noteId.toString()
-            attributes["data-block-id"] = block.blockId.toString()
-
-            attributes["onkeydown"] = "handleTextBlockKeyDown(event, this)"
-
-            +block.text
-        }
+        noteBlockText(
+            noteId = noteId,
+            blockId = block.blockId,
+            classes = "text-block text-content task-list-text",
+            text = block.text,
+            autoFocus = autoFocus,
+            readOnly = readOnly,
+        )
     }
 }
 
@@ -495,6 +557,7 @@ private fun TagConsumer<*>.bulletListItemBlock(
     noteId: Long,
     block: NoteBlock.BulletListItem,
     autoFocus: Boolean = false,
+    readOnly: Boolean = false,
 ) {
     div(classes = "bullet-list-item") {
         attributes["style"] = "--indent: ${block.indent}"
@@ -504,22 +567,14 @@ private fun TagConsumer<*>.bulletListItemBlock(
             attributes["aria-hidden"] = "true"
         }
 
-        textArea(classes = "text-block text-content bullet-list-text") {
-            id = "block-input-${block.blockId}"
-            this.autoFocus = autoFocus
-            rows = "1"
-            name = "text"
-            hxPost = "/notes/$noteId/blocks/${block.blockId}/text"
-            hxTrigger = "input changed delay:1s"
-            hxSwap = "none"
-
-            attributes["data-note-id"] = noteId.toString()
-            attributes["data-block-id"] = block.blockId.toString()
-
-            attributes["onkeydown"] = "handleTextBlockKeyDown(event, this)"
-
-            +block.text
-        }
+        noteBlockText(
+            noteId = noteId,
+            blockId = block.blockId,
+            classes = "text-block text-content bullet-list-text",
+            text = block.text,
+            autoFocus = autoFocus,
+            readOnly = readOnly,
+        )
     }
 }
 
@@ -527,18 +582,21 @@ private fun TagConsumer<*>.codeNoteBlock(
     noteId: Long,
     block: NoteBlock.Code,
     autoFocus: Boolean = false,
+    readOnly: Boolean = false,
 ) {
     div {
-        classes = if (autoFocus) {
+        classes = if (!readOnly && autoFocus) {
             setOf("code-block", "is-editing")
         } else {
             setOf("code-block")
         }
-        attributes["tabindex"] = "0"
         attributes["aria-label"] = "代码块"
-        attributes["data-note-id"] = noteId.toString()
-        attributes["data-block-id"] = block.blockId.toString()
-        attributes["onkeydown"] = "handleTextBlockKeyDown(event, this)"
+        if (!readOnly) {
+            attributes["tabindex"] = "0"
+            attributes["data-note-id"] = noteId.toString()
+            attributes["data-block-id"] = block.blockId.toString()
+            attributes["onkeydown"] = "handleTextBlockKeyDown(event, this)"
+        }
 
         div(classes = "block-toolbar") {
             button(classes = "block-toolbar-action", type = ButtonType.button) {
@@ -546,28 +604,32 @@ private fun TagConsumer<*>.codeNoteBlock(
                     "setClipboard(this.closest('.code-block').querySelector('.code-block-preview code'))"
                 +"复制"
             }
-            button(classes = "block-toolbar-action", type = ButtonType.button) {
-                attributes["onclick"] = "editCodeBlock(this.closest('.code-block'))"
-                +"编辑"
+            if (!readOnly) {
+                button(classes = "block-toolbar-action", type = ButtonType.button) {
+                    attributes["onclick"] = "editCodeBlock(this.closest('.code-block'))"
+                    +"编辑"
+                }
             }
         }
 
         pre(classes = "code-block-preview") {
             code { +block.text }
         }
-        textArea(classes = "code-block-editor") {
-            id = "block-input-${block.blockId}"
-            name = "text"
-            rows = "3"
-            attributes["aria-label"] = "代码"
-            attributes["spellcheck"] = "false"
-            attributes["autocapitalize"] = "off"
-            attributes["autocomplete"] = "off"
-            hxPost = "/notes/$noteId/blocks/${block.blockId}/text"
-            hxTrigger = "input changed delay:1s, change"
-            hxSwap = "none"
-            attributes["onblur"] = "previewCodeBlock(this)"
-            +block.text
+        if (!readOnly) {
+            textArea(classes = "code-block-editor") {
+                id = "block-input-${block.blockId}"
+                name = "text"
+                rows = "3"
+                attributes["aria-label"] = "代码"
+                attributes["spellcheck"] = "false"
+                attributes["autocapitalize"] = "off"
+                attributes["autocomplete"] = "off"
+                hxPost = "/notes/$noteId/blocks/${block.blockId}/text"
+                hxTrigger = "input changed delay:1s, change"
+                hxSwap = "none"
+                attributes["onblur"] = "previewCodeBlock(this)"
+                +block.text
+            }
         }
     }
 }
@@ -576,6 +638,7 @@ private fun TagConsumer<*>.orderedListItemBlock(
     noteId: Long,
     block: NoteBlock.OrderedListItem,
     autoFocus: Boolean = false,
+    readOnly: Boolean = false,
 ) {
     div(classes = "ordered-list-item") {
         attributes["style"] = "--indent: ${block.indent}"
@@ -586,22 +649,14 @@ private fun TagConsumer<*>.orderedListItemBlock(
             +"1."
         }
 
-        textArea(classes = "text-block text-content ordered-list-text") {
-            id = "block-input-${block.blockId}"
-            this.autoFocus = autoFocus
-            rows = "1"
-            name = "text"
-            hxPost = "/notes/$noteId/blocks/${block.blockId}/text"
-            hxTrigger = "input changed delay:1s"
-            hxSwap = "none"
-
-            attributes["data-note-id"] = noteId.toString()
-            attributes["data-block-id"] = block.blockId.toString()
-
-            attributes["onkeydown"] = "handleTextBlockKeyDown(event, this)"
-
-            +block.text
-        }
+        noteBlockText(
+            noteId = noteId,
+            blockId = block.blockId,
+            classes = "text-block text-content ordered-list-text",
+            text = block.text,
+            autoFocus = autoFocus,
+            readOnly = readOnly,
+        )
     }
 }
 
@@ -609,15 +664,18 @@ private fun TagConsumer<*>.hrNoteBlock(
     noteId: Long,
     block: NoteBlock.Hr,
     autoFocus: Boolean = false,
+    readOnly: Boolean = false,
 ) {
     div(classes = "hr-block") {
-        attributes["tabindex"] = "-1"
-        attributes["onclick"] = "this.focus()"
-        attributes["data-note-id"] = noteId.toString()
-        attributes["data-block-id"] = block.blockId.toString()
-        attributes["onkeydown"] = "handleTextBlockKeyDown(event, this)"
-        if (autoFocus) {
-            attributes["autofocus"] = "autofocus"
+        if (!readOnly) {
+            attributes["tabindex"] = "-1"
+            attributes["onclick"] = "this.focus()"
+            attributes["data-note-id"] = noteId.toString()
+            attributes["data-block-id"] = block.blockId.toString()
+            attributes["onkeydown"] = "handleTextBlockKeyDown(event, this)"
+            if (autoFocus) {
+                attributes["autofocus"] = "autofocus"
+            }
         }
         hr(classes = "hr-line") {}
     }
@@ -627,30 +685,33 @@ private fun TagConsumer<*>.tableNoteBlock(
     noteId: Long,
     block: NoteBlock.Table,
     autoFocus: Boolean = false,
+    readOnly: Boolean = false,
 ) {
     val tableRows = block.rows.ifEmpty { listOf(listOf("", ""), listOf("", "")) }
     div(classes = "table-block") {
-        attributes["tabindex"] = "-1"
-        attributes["data-note-id"] = noteId.toString()
-        attributes["data-block-id"] = block.blockId.toString()
-        attributes["onkeydown"] = "handleTextBlockKeyDown(event, this)"
+        if (!readOnly) {
+            attributes["tabindex"] = "-1"
+            attributes["data-note-id"] = noteId.toString()
+            attributes["data-block-id"] = block.blockId.toString()
+            attributes["onkeydown"] = "handleTextBlockKeyDown(event, this)"
 
-        div(classes = "block-toolbar") {
-            button(classes = "block-toolbar-action", type = ButtonType.button) {
-                attributes["onclick"] = "addTableRow(this.closest('.table-block'))"
-                +"+ 行"
-            }
-            button(classes = "block-toolbar-action", type = ButtonType.button) {
-                attributes["onclick"] = "addTableCol(this.closest('.table-block'))"
-                +"+ 列"
-            }
-            button(classes = "block-toolbar-action", type = ButtonType.button) {
-                attributes["onclick"] = "removeTableRow(this.closest('.table-block'))"
-                +"- 行"
-            }
-            button(classes = "block-toolbar-action", type = ButtonType.button) {
-                attributes["onclick"] = "removeTableCol(this.closest('.table-block'))"
-                +"- 列"
+            div(classes = "block-toolbar") {
+                button(classes = "block-toolbar-action", type = ButtonType.button) {
+                    attributes["onclick"] = "addTableRow(this.closest('.table-block'))"
+                    +"+ 行"
+                }
+                button(classes = "block-toolbar-action", type = ButtonType.button) {
+                    attributes["onclick"] = "addTableCol(this.closest('.table-block'))"
+                    +"+ 列"
+                }
+                button(classes = "block-toolbar-action", type = ButtonType.button) {
+                    attributes["onclick"] = "removeTableRow(this.closest('.table-block'))"
+                    +"- 行"
+                }
+                button(classes = "block-toolbar-action", type = ButtonType.button) {
+                    attributes["onclick"] = "removeTableCol(this.closest('.table-block'))"
+                    +"- 列"
+                }
             }
         }
 
@@ -660,14 +721,16 @@ private fun TagConsumer<*>.tableNoteBlock(
                     tr {
                         tableRows.first().forEachIndexed { colIndex, cell ->
                             th {
-                                textArea(classes = "table-cell-input table-cell-header") {
-                                    rows = "1"
+                                noteTextElement(
+                                    classes = "table-cell-input table-cell-header",
+                                    text = cell,
+                                    readOnly = readOnly,
+                                ) {
                                     if (autoFocus && colIndex == 0) {
                                         this.autoFocus = true
                                     }
                                     attributes["oninput"] = "scheduleTableSave(this.closest('.table-block'))"
                                     attributes["onkeydown"] = "handleTableCellKeyDown(event, this)"
-                                    +cell
                                 }
                             }
                         }
@@ -678,11 +741,13 @@ private fun TagConsumer<*>.tableNoteBlock(
                         tr {
                             row.forEach { cell ->
                                 td {
-                                    textArea(classes = "table-cell-input") {
-                                        rows = "1"
+                                    noteTextElement(
+                                        classes = "table-cell-input",
+                                        text = cell,
+                                        readOnly = readOnly,
+                                    ) {
                                         attributes["oninput"] = "scheduleTableSave(this.closest('.table-block'))"
                                         attributes["onkeydown"] = "handleTableCellKeyDown(event, this)"
-                                        +cell
                                     }
                                 }
                             }
@@ -698,6 +763,7 @@ private fun TagConsumer<*>.textNoteBlock(
     noteId: Long,
     block: NoteBlock.Text,
     autoFocus: Boolean = false,
+    readOnly: Boolean = false,
 ) {
     val blockClass = when (block) {
         is NoteBlock.Text.Content -> "text-block text-content"
@@ -709,26 +775,15 @@ private fun TagConsumer<*>.textNoteBlock(
         is NoteBlock.Text.H6 -> "text-block text-t6"
         is NoteBlock.Text.Quote -> "text-block text-quote"
     }
-    textArea(classes = blockClass) {
-        id = "block-input-${block.blockId}"
-        this.autoFocus = autoFocus
-        if (block is NoteBlock.Text.Content) {
-            placeholder = "输入 / 呼出指令..."
-        }
-
-        rows = "1"
-        name = "text"
-        hxPost = "/notes/$noteId/blocks/${block.blockId}/text"
-        hxTrigger = "input changed delay:1s"
-        hxSwap = "none"
-
-        attributes["data-note-id"] = noteId.toString()
-        attributes["data-block-id"] = block.blockId.toString()
-
-        attributes["onkeydown"] = "handleTextBlockKeyDown(event, this)"
-
-        +block.text
-    }
+    noteBlockText(
+        noteId = noteId,
+        blockId = block.blockId,
+        classes = blockClass,
+        text = block.text,
+        autoFocus = autoFocus,
+        readOnly = readOnly,
+        placeholderText = if (block is NoteBlock.Text.Content) "输入 / 呼出指令..." else null,
+    )
 }
 
 private val blockTypes = listOf(
