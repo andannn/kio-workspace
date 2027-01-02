@@ -39,7 +39,6 @@ import kio.note.database.getNoteFolderById
 import kio.note.database.getNoteFolderByNoteId
 import kio.note.database.restoreNoteById
 import kio.note.database.saveCheckedToBlock
-import kio.note.database.saveImageToBlockAndChangeTypeToImage
 import kio.note.database.saveIndentToBlock
 import kio.note.database.updateContentForTextBlock
 import kio.note.database.updateImageBlock
@@ -184,7 +183,6 @@ interface Repository {
     suspend fun updateNoteBlock(userId: Long, noteId: Long, blockId: Long, type: BlockType, textContent: String, extra: Any?): NoteBlock?
     suspend fun deleteBlock(userId: Long, noteId: Long, noteBlockId: Long)
     suspend fun saveImageToImageBlock(userId: Long, noteId: Long, noteBlockId: Long, fileSource: AsyncRawSource): NoteBlock.Image?
-    suspend fun saveImageAndChangeBlockTypeToImage(userId: Long, noteId: Long, noteBlockId: Long, fileSource: AsyncRawSource): NoteBlock.Image?
     suspend fun saveTextToTextBlock(userId: Long, noteId: Long, noteBlockId: Long, content: String): NoteBlock.Text?
     suspend fun saveCheckedToTaskListItemBlock(userId: Long, noteId: Long, noteBlockId: Long, checked: Boolean): NoteBlock.TaskListItem?
     suspend fun saveIndentToBlock(userId: Long, noteId: Long, noteBlockId: Long, indent: Int): NoteBlock?
@@ -313,21 +311,6 @@ private class RepositoryImpl(
         val newImageUrl = saveImageAndRemoveOldIfNotNull(fileSource, oldBlock.imageUrl)
 
         return pgPool.useConnection { it.updateImageBlock(userId,noteId, noteBlockId, newImageUrl) }
-            ?.toNoteBlock() as? NoteBlock.Image
-    }
-
-    override suspend fun saveImageAndChangeBlockTypeToImage(
-        userId: Long,
-        noteId: Long,
-        noteBlockId: Long,
-        fileSource: AsyncRawSource
-    ): NoteBlock.Image? {
-        val oldBlock = pgPool.useConnection { it.getNoteBlocksByNoteBlockId(userId, noteBlockId) }
-        if (oldBlock == null) return null
-
-        val newImageUrl = saveImageAndRemoveOldIfNotNull(fileSource, oldBlock.imageUrl)
-
-        return pgPool.useConnection { it.saveImageToBlockAndChangeTypeToImage(userId, noteId, noteBlockId, newImageUrl) }
             ?.toNoteBlock() as? NoteBlock.Image
     }
 

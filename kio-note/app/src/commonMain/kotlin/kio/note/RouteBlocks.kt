@@ -31,7 +31,6 @@ fun Route.noteBlockOperations() {
             delete { call -> call.handleDeleteBlock() }
             post("text") { call -> call.handleChangeTextBlock() }
             post("upload-image") { call -> call.handleUploadImageBlock() }
-            post("paste-image") { call -> call.handlePasteImageToTextBlock() }
             post("after") { call -> call.handleAddBlockAfter() }
             post("import-markdown") { call -> call.handleImportMarkdownAfter() }
             post("change-type") { call -> call.handleChangeBlockType() }
@@ -121,39 +120,6 @@ private suspend fun CallContext.handleUploadImageBlock() {
         noteBlock(noteId, image, autoFocus = true)
     }
 }
-
-context(repo: Repository)
-private suspend fun CallContext.handlePasteImageToTextBlock() {
-    val noteId = requireNoteId()
-    val noteBlockId = requireBlockId()
-
-    val reader = receiveMultipart()
-    var imageFileSource: AsyncRawSource? = null
-    while (true) {
-        val part = reader.nextPart() ?: break
-        if (part.contentDisposition?.name == "image") {
-            imageFileSource = part.body
-            break
-        }
-    }
-
-    if (imageFileSource == null) {
-        respond(HttpStatusCode.BadRequest, "no image file source.")
-        return
-    }
-
-    val image = repo.saveImageAndChangeBlockTypeToImage(userId = requireAuthUser().userId, noteId, noteBlockId, imageFileSource)
-
-    if (image == null) {
-        respond(HttpStatusCode.BadRequest, "image save failed")
-        return
-    }
-
-    respondHtml {
-        noteBlock(noteId, image, autoFocus = true)
-    }
-}
-
 
 context(repo: Repository)
 private suspend fun CallContext.handleAddBlockAfter() {
