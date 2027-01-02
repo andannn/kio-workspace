@@ -81,7 +81,6 @@ private suspend fun CallContext.handleAddFirstBlock() {
     }
 
     val block = repo.addBlockAfter(
-        userId = requireAuthUser().userId,
         noteId = noteId,
         blockId = null,
         type = type,
@@ -102,7 +101,7 @@ private suspend fun CallContext.handleDeleteBlock() {
     val noteId = requireNoteId()
     val noteBlockId = requireBlockId()
 
-    repo.deleteBlock(userId = requireAuthUser().userId, noteId, noteBlockId)
+    repo.deleteBlock(noteId, noteBlockId)
     respond(HttpStatusCode.OK)
 }
 
@@ -117,7 +116,7 @@ private suspend fun CallContext.handleChangeTextBlock() {
         return
     }
 
-    repo.saveTextToTextBlock(userId = requireAuthUser().userId, noteId, noteBlockId, content)
+    repo.saveTextToTextBlock(noteId, noteBlockId, content)
     respond(HttpStatusCode.OK)
 }
 
@@ -140,7 +139,7 @@ private suspend fun CallContext.handleUploadImageBlock() {
         respond(HttpStatusCode.BadRequest)
         return
     }
-    val image = repo.saveImageToImageBlock(userId = requireAuthUser().userId, noteId, noteBlockId, imageFileSource)
+    val image = repo.saveImageToImageBlock(noteId, noteBlockId, imageFileSource)
 
     if (image == null) {
         respond(HttpStatusCode.BadRequest)
@@ -170,7 +169,7 @@ private suspend fun CallContext.handleAddBlockAfter() {
     }
 
     val indent = requestParameters["indent"]?.toIntOrNull()?.coerceIn(0, 6) ?: 0
-    val newBlock = repo.addBlockAfter(userId = requireAuthUser().userId, noteId, noteBlockId, blockType, indent)
+    val newBlock = repo.addBlockAfter(noteId, noteBlockId, blockType, indent)
     if (newBlock == null) {
         respond(HttpStatusCode.NotFound)
         return
@@ -198,7 +197,6 @@ private suspend fun CallContext.handleImportMarkdownAfter() {
     }
 
     val newBlocks = repo.addBlocksAfter(
-        userId = requireAuthUser().userId,
         noteId = noteId,
         blockId = noteBlockId,
         blocks = parsedBlocks,
@@ -220,7 +218,7 @@ private suspend fun CallContext.handleChangeCheckBox() {
     val noteId = requireNoteId()
     val noteBlockId = requireBlockId()
     val checked = receiveFormParameters()["check"].toBoolean()
-    val block = repo.saveCheckedToTaskListItemBlock(userId = requireAuthUser().userId, noteId, noteBlockId, checked)
+    val block = repo.saveCheckedToTaskListItemBlock(noteId, noteBlockId, checked)
     if (block == null) {
         respond(HttpStatusCode.NotFound)
         return
@@ -240,7 +238,7 @@ private suspend fun CallContext.handleChangeBlockIndent() {
         return
     }
 
-    val block = repo.saveIndentToBlock(userId = requireAuthUser().userId, noteId, noteBlockId, indent)
+    val block = repo.saveIndentToBlock(noteId, noteBlockId, indent)
     if (block == null) {
         respond(HttpStatusCode.NotFound)
         return
@@ -278,7 +276,7 @@ private suspend fun CallContext.respondUpdatedBlock(
     content: String,
     extra: Any?
 ) {
-    val block = repo.updateNoteBlock(userId = requireAuthUser().userId, noteId, noteBlockId, blockType, content, extra)
+    val block = repo.updateNoteBlock(noteId, noteBlockId, blockType, content, extra)
     if (block == null) {
         respond(HttpStatusCode.NotFound)
         return

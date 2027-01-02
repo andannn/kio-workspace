@@ -30,9 +30,7 @@ fun Route.notesRoute() {
 
         notesFolders()
 
-        route("/notes") {
-            noteRoute()
-        }
+        noteRoute()
     }
 }
 
@@ -57,7 +55,7 @@ private suspend fun CallContext.handleGetNoteList() {
 context(repo: Repository)
 private suspend fun CallContext.handleNewNote() {
     val note = repo.createNewNoteForUser(requireAuthUser().userId)
-    val noteBlock = repo.addBlockAfter(userId = requireAuthUser().userId, noteId = note.id, blockId = null, type = BlockType.TEXT)!!
+    val noteBlock = repo.addBlockAfter(noteId = note.id, blockId = null, type = BlockType.TEXT)!!
     val newNote = note.copy(blocks = mutableListOf(noteBlock))
     respondHtml(
         configHeaders = {

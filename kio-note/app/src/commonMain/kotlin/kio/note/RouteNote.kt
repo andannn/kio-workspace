@@ -40,7 +40,7 @@ import kotlin.coroutines.CoroutineContext
 context(_: Repository, _: AuthConfig, _: AuthClient)
 fun Route.noteRoute() {
     route("/{id}") {
-        inject(NoteId()) {
+        inject(NoteId(), NoteOwner()) {
             get { call -> call.noteMainPage(noteId = requireNoteId()) }
             delete { call -> call.handleDeleteNote() }
             post("restore") { call -> call.handleRestoreNote() }
@@ -75,6 +75,17 @@ private fun NoteId() = CallInterceptor { call, proceed ->
     }
 }
 
+context(repo: Repository)
+private fun NoteOwner() = CallInterceptor { call, proceed ->
+    val noteId = requireNoteId()
+    val userId = requireAuthUser().userId
+    if (!repo.isNoteOwner(userId = userId, noteId = noteId)) {
+        call.respond(HttpStatusCode.Forbidden)
+    } else {
+        proceed(call)
+    }
+}
+
 private data class CoroutineNoteId(
     val noteId: Long
 ) : AbstractCoroutineContextElement(CoroutineNoteId) {
@@ -93,7 +104,7 @@ private suspend fun CallContext.handleChangeTitle() {
         return
     }
 
-    val note = repo.changeNoteTitleById(userId = requireAuthUser().userId, id, newTitle)
+    val note = repo.changeNoteTitleById(id, newTitle)
     if (note == null) {
         respond(HttpStatusCode.NotFound)
         return
@@ -113,7 +124,7 @@ context(repo: Repository)
 private suspend fun CallContext.handleRestoreNote() {
     val userId = requireAuthUser().userId
     val noteId = requireNoteId()
-    val restored = repo.restoreNoteById(userId, noteId)
+    val restored = repo.restoreNoteById(noteId)
     if (restored == null) {
         respond(HttpStatusCode.NotFound)
         return
@@ -143,7 +154,7 @@ private suspend fun CallContext.handleDeleteNote() {
     val idToDelete = requireNoteId()
     val currentNoteId = requestParameters["currentNoteId"]?.toLongOrNull()
 
-    repo.deleteNoteById(userId = userId, idToDelete)
+    repo.deleteNoteById(idToDelete)
     val trashNotes = repo.getTrashNotes(userId)
 
     respondHtml {
@@ -169,7 +180,7 @@ context(repo: Repository)
 private suspend fun CallContext.handleGetNote() {
     val id = requireNoteId()
 
-    val note = repo.getNoteById(requireAuthUser().userId, id)
+    val note = repo.getNoteById(id)
     if (note == null) {
         respond(HttpStatusCode.NotFound)
         return
@@ -184,7 +195,7 @@ private suspend fun CallContext.handleGetNote() {
 context(repo: Repository)
 private suspend fun CallContext.handleChangeFolder() {
     val folderId = requestParameters["folderId"]?.toLongOrNull()
-    val note = repo.changeNoteFolder(userId = requireAuthUser().userId, requireNoteId(), folderId)
+    val note = repo.changeNoteFolder(requireNoteId(), folderId)
     if (note == null) {
         respond(HttpStatusCode.NotFound)
         return
@@ -205,12 +216,12 @@ context(repo: Repository)
 private suspend fun CallContext.handleGetMoveTargetFolders() {
     val noteId = requireNoteId()
     val userId = requireAuthUser().userId
-    val note = repo.getNoteById(userId, noteId)
+    val note = repo.getNoteById(noteId)
     if (note == null) {
         respond(HttpStatusCode.NotFound)
         return
     }
-    val noteFolder = repo.getNoteFolderByNoteId(userId, noteId)
+    val noteFolder = repo.getNoteFolderByNoteId(noteId)
     val excludedFolderIds = noteFolder?.id?.let { listOf(it) } ?: emptyList()
     val folders = repo.getAllNoteFolder(requireAuthUser().userId, excludedFolderIds)
     respondHtml { moveTargetFolderList(noteId, folders) }
@@ -219,7 +230,7 @@ private suspend fun CallContext.handleGetMoveTargetFolders() {
 
 context(repo: Repository)
 private suspend fun CallContext.handleExportNote() {
-    val note = repo.getNoteById(requireAuthUser().userId, requireNoteId())
+    val note = repo.getNoteById(requireNoteId())
     if (note == null) {
         respond(HttpStatusCode.NotFound)
         return
@@ -232,7 +243,7 @@ private suspend fun CallContext.handleExportNote() {
         }
     ) { sink ->
         sink.writeZip {
-            writeMarkdownFolder(null, note, blocksGetter = { repo.getNoteBlocksFlow(userId = requireAuthUser().userId, it) })
+            writeMarkdownFolder(null, note, blocksGetter = { repo.getNoteBlocksFlow(it) })
         }
     }
 }

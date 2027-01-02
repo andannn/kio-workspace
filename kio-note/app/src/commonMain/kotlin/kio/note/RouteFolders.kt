@@ -153,7 +153,7 @@ private suspend fun CallContext.handleExportNoteFolder() {
         sink.writeZip {
             val folderName = validName(folder.name)
             notes.forEach { note ->
-                writeMarkdownFolder(folderName, note, blocksGetter = { repo.getNoteBlocksFlow(userId = requireAuthUser().userId,it) })
+                writeMarkdownFolder(folderName, note, blocksGetter = { repo.getNoteBlocksFlow(it) })
             }
         }
     }

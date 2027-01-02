@@ -32,6 +32,8 @@ suspend fun requireAuthUser(): AuthUser =
         "No AuthUser in current CoroutineContext; make sure AuthSession() interceptor is installed."
     }
 
+suspend fun requireAuthUserOrNull(): AuthUser? = currentCoroutineContext()[CoroutineAuthUser]?.user
+
 internal data class CoroutineAuthUser(
     val user: AuthUser,
 ) : AbstractCoroutineContextElement(CoroutineAuthUser) {

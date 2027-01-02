@@ -24,16 +24,15 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.nullable
 
-suspend fun PgConnection.deleteNoteById(userId: Long, id: Long) {
+suspend fun PgConnection.deleteNoteById(id: Long) {
     exec(
         """
         update notes
         set delete_at = now()
-        where id = $1 and user_id = $2 and delete_at is null
+        where id = $1 and delete_at is null
         """.trimIndent()
     ) {
         param(id, PostgresInt8Serializer)
-        param(userId, PostgresInt8Serializer)
     }
 }
 
@@ -51,19 +50,17 @@ suspend fun PgConnection.getTrashNotes(userId: Long): List<NotesEntity> {
     return ret.toList()
 }
 
-suspend fun PgConnection.restoreNoteById(userId: Long, id: Long): NotesEntity? {
+suspend fun PgConnection.restoreNoteById(id: Long): NotesEntity? {
     val ret: Flow<NotesEntity> = query(
         """
         update notes
         set delete_at = null
         where id = $1
-          and user_id = $2
           and delete_at is not null
         returning *
         """.trimIndent()
     ) {
         param(id, PostgresInt8Serializer)
-        param(userId, PostgresInt8Serializer)
     }
     return ret.firstOrNull()
 }
@@ -93,12 +90,11 @@ data class NewBlockRecord(
  * add multiple blocks in order after [afterBlockId] (or at head if null)
  */
 suspend fun PgConnection.createBlocksAfter(
-    userId: Long,
     noteId: Long,
     afterBlockId: Long?,
     blocks: List<NewBlockRecord>,
 ): List<NoteBlockEntity>? = transaction { t ->
-    if (!t.noteBelongsToUser(userId, noteId)) return@transaction null
+    if (!t.isActiveNote(noteId)) return@transaction null
     if (blocks.isEmpty()) return@transaction emptyList()
 
     val sortOrders = t.findInsertSortOrders(noteId, afterBlockId, blocks.size) ?: return@transaction null
@@ -135,13 +131,12 @@ suspend fun PgConnection.createBlocksAfter(
  * add block to head if [afterBlockId] is null
  */
 suspend fun PgConnection.createBlockAfter(
-    userId: Long,
     noteId: Long,
     noteBlockType: String,
     afterBlockId: Long?,
     indent: Int = 0,
 ): NoteBlockEntity? = transaction { t ->
-    if (!t.noteBelongsToUser(userId, noteId)) return@transaction null
+    if (!t.isActiveNote(noteId)) return@transaction null
 
     val sortOrder = t.findInsertSortOrder(noteId, afterBlockId)
     val ret: Flow<NoteBlockEntity> = t.query(
@@ -177,12 +172,10 @@ suspend fun PgConnection.getAllNote(userId: Long): List<NotesEntity> {
 }
 
 suspend fun PgConnection.updateContentForTextBlock(
-    userId: Long,
     noteId: Long,
     noteBlockId: Long,
     content: String,
 ): NoteBlockEntity? = transaction { t ->
-    if (!t.blocksBelongsToUser(userId, noteBlockId)) return@transaction null
     val ret: Flow<NoteBlockEntity> = t.query(
         """
         update note_blocks
@@ -199,18 +192,17 @@ suspend fun PgConnection.updateContentForTextBlock(
     ret.firstOrNull()
 }
 
-suspend fun PgConnection.changeNoteTitle(userId: Long, noteId: PgInt8, title: PgText): NotesEntity? = transaction { t ->
+suspend fun PgConnection.changeNoteTitle(noteId: PgInt8, title: PgText): NotesEntity? = transaction { t ->
     val ret: Flow<NotesEntity> = t.query(
         """
         update notes
         set title = $2, update_at = now()
-        where id = $1 and user_id = $3 and delete_at is null
+        where id = $1 and delete_at is null
         returning *
         """.trimIndent()
     ) {
         param(noteId, PostgresInt8Serializer)
         param(title, PostgresTextSerializer)
-        param(userId, PostgresInt8Serializer)
     }
     t.touchNote(noteId)
     ret.firstOrNull()
@@ -233,42 +225,40 @@ data class NoteWithBlockRow(
     val indent: PgInt4?,
 )
 
-suspend fun PgConnection.getNoteByIdAndBlocks(userId: Long, noteId: PgInt8): List<NoteWithBlockRow> {
+suspend fun PgConnection.getNoteByIdAndBlocks(noteId: PgInt8): List<NoteWithBlockRow> {
     val rows = query<NoteWithBlockRow>(
         """
         select n.id, n.title, n.create_at, n.update_at, n.user_id, n.note_folder_id,
                b.id as block_id, b.type, b.sort_order, b.text_content, b.image_url, b.checked, b.indent
         from active_notes n
         left join note_blocks b on b.note_id = n.id
-        where n.id = $1 and n.user_id = $2
+        where n.id = $1
         order by b.sort_order, b.id
     """.trimIndent()
     ) {
         param(noteId, PostgresInt8Serializer)
-        param(userId, PostgresInt8Serializer)
     }
 
     return rows.toList()
 }
 
-suspend fun PgConnection.getNoteBlocksByNoteBlockId(userId: Long, noteBlockId: PgInt8): NoteBlockEntity? = transaction { t ->
-    if (!t.blocksBelongsToUser(userId, noteBlockId)) return@transaction null
-
+suspend fun PgConnection.getNoteBlocksByNoteBlockId(noteId: Long, noteBlockId: PgInt8): NoteBlockEntity? {
     val ret: Flow<NoteBlockEntity> =
-        t.query("select * from note_blocks where id = $1 order by sort_order") {
+        query("select * from note_blocks where id = $1 and note_id = $2 order by sort_order") {
             param(noteBlockId, PostgresInt8Serializer)
+            param(noteId, PostgresInt8Serializer)
         }
-    ret.firstOrNull()
+    return ret.firstOrNull()
 }
 
-suspend fun PgConnection.getNoteBlocksById(userId: Long, noteId: Long): List<NoteBlockEntity> {
-    val ret = getNoteBlocksFlow(userId, noteId)
+suspend fun PgConnection.getNoteBlocksById(noteId: Long): List<NoteBlockEntity> {
+    val ret = getNoteBlocksFlow(noteId)
     val list = mutableListOf<NoteBlockEntity>()
     ret.toCollection(list)
     return list
 }
 
-fun PgConnection.getNoteBlocksFlow(userId: Long, noteId: Long): Flow<NoteBlockEntity> {
+fun PgConnection.getNoteBlocksFlow(noteId: Long): Flow<NoteBlockEntity> {
     val ret: Flow<NoteBlockEntity> =
         query("""
             select * from note_blocks 
@@ -276,46 +266,43 @@ fun PgConnection.getNoteBlocksFlow(userId: Long, noteId: Long): Flow<NoteBlockEn
             order by sort_order
         """.trimIndent()) {
             param(noteId, PostgresInt8Serializer)
-            param(userId, PostgresInt8Serializer)
         }
     return ret
 }
 
 // return image_url or null if not image block
-suspend fun PgConnection.deleteBlockById(userId: Long, noteId: Long, blockId: Long): String? = transaction { t ->
-    if (!t.blocksBelongsToUser(userId, blockId)) return@transaction null
-
+suspend fun PgConnection.deleteBlockById(noteId: Long, blockId: Long): String? = transaction { t ->
     @Serializable data class Ret(@SerialName("image_url") val imageUrl: PgText?)
     val ret = t.query<Ret>("""
         delete from note_blocks
-        where id = $1
+        where id = $1 and note_id = $2
         returning image_url
     """.trimIndent()) {
         param(blockId, PostgresInt8Serializer)
+        param(noteId, PostgresInt8Serializer)
     }
     t.touchNote(noteId = noteId)
     ret.firstOrNull()?.imageUrl
 }
 
 suspend fun PgConnection.saveImageToBlockAndChangeTypeToImage(
-    userId: Long,
     noteId: Long,
     noteBlockId: Long,
     imageUrl: String
 ): NoteBlockEntity? = transaction { t ->
-    if (!t.blocksBelongsToUser(userId, noteBlockId)) return@transaction null
     val ret: Flow<NoteBlockEntity> = t.query(
         """
         update note_blocks 
         set image_url = $1,
             type = 'image',
             text_content = NULL
-        where id = $2
+        where id = $2 and note_id = $3
         returning id, note_id, type, sort_order, text_content, image_url, checked, indent
         """.trimIndent(),
     ) {
         param(imageUrl, PostgresTextSerializer)
         param(noteBlockId, PostgresInt8Serializer)
+        param(noteId, PostgresInt8Serializer)
     }
 
     t.touchNote(noteId)
@@ -323,23 +310,22 @@ suspend fun PgConnection.saveImageToBlockAndChangeTypeToImage(
 }
 
 suspend fun PgConnection.saveCheckedToBlock(
-    userId: Long,
     noteId: Long,
     noteBlockId: Long,
     checked: Boolean
 ): NoteBlockEntity? = transaction { t ->
-    if (!t.blocksBelongsToUser(userId, noteBlockId)) return@transaction null
     val ret: Flow<NoteBlockEntity> = t.query(
         """
         update note_blocks
         set checked = $1,
             type = 'task-list-item'
-        where id = $2
+        where id = $2 and note_id = $3
         returning id, note_id, type, sort_order, text_content, image_url, checked, indent
         """.trimIndent(),
     ) {
         param(checked, PostgresBoolSerializer)
         param(noteBlockId, PostgresInt8Serializer)
+        param(noteId, PostgresInt8Serializer)
     }
 
     t.touchNote(noteId)
@@ -347,12 +333,10 @@ suspend fun PgConnection.saveCheckedToBlock(
 }
 
 suspend fun PgConnection.saveIndentToBlock(
-    userId: Long,
     noteId: Long,
     noteBlockId: Long,
     indent: Int
 ): NoteBlockEntity? = transaction { t ->
-    if (!t.blocksBelongsToUser(userId, noteBlockId)) return@transaction null
     val ret: Flow<NoteBlockEntity> = t.query(
         """
         update note_blocks
@@ -371,28 +355,25 @@ suspend fun PgConnection.saveIndentToBlock(
 }
 
 suspend fun PgConnection.updateImageBlock(
-    userId: Long,
     noteId: Long,
     noteBlockId: Long,
     imageUrl: String
 ): NoteBlockEntity? = transaction { t ->
-    if (!t.blocksBelongsToUser(userId, noteBlockId)) return@transaction null
-
     val ret: Flow<NoteBlockEntity> = t.query(
         """
-        update note_blocks set image_url = $1 where id = $2
+        update note_blocks set image_url = $1 where id = $2 and note_id = $3
         returning id, note_id, type, sort_order, text_content, image_url, checked, indent
         """.trimIndent(),
     ) {
         param(imageUrl, PostgresTextSerializer)
         param(noteBlockId, PostgresInt8Serializer)
+        param(noteId, PostgresInt8Serializer)
     }
     t.touchNote(noteId)
     ret.firstOrNull()
 }
 
 suspend fun PgConnection.updateNoteBlock(
-    userId: Long,
     noteId: Long,
     noteBlockId: Long,
     noteBlockType: String,
@@ -400,8 +381,6 @@ suspend fun PgConnection.updateNoteBlock(
     checked: Boolean = false,
     indent: Int = 0,
 ): NoteBlockEntity? = transaction { t ->
-    if (!t.blocksBelongsToUser(userId, noteBlockId)) return@transaction null
-
     val ret: Flow<NoteBlockEntity> = t.query("""
         update note_blocks 
         set 
@@ -409,7 +388,7 @@ suspend fun PgConnection.updateNoteBlock(
             text_content = $2,
             checked = $3,
             indent = $4
-        where id = $5
+        where id = $5 and note_id = $6
         returning id, note_id, type, sort_order, text_content, image_url, checked, indent
     """.trimIndent()) {
         param(noteBlockType, PostgresTextSerializer)
@@ -417,22 +396,22 @@ suspend fun PgConnection.updateNoteBlock(
         param(checked, PostgresBoolSerializer)
         param(indent, PostgresInt4Serializer)
         param(noteBlockId, PostgresInt8Serializer)
+        param(noteId, PostgresInt8Serializer)
     }
     t.touchNote(noteId)
     ret.firstOrNull()
 }
 
-suspend fun PgConnection.changeNoteFolder(userId: Long, noteId: Long, folderId: Long?): NotesEntity? {
+suspend fun PgConnection.changeNoteFolder(noteId: Long, folderId: Long?): NotesEntity? {
     val ret: Flow<NotesEntity> = query("""
         update notes
         set
             note_folder_id = $1
-        where id = $2 and user_id = $3 and delete_at is null
+        where id = $2 and delete_at is null
         returning * 
     """.trimIndent()) {
         param(folderId, PostgresInt8Serializer.nullable)
         param(noteId, PostgresInt8Serializer)
-        param(userId, PostgresInt8Serializer)
     }
 
     return ret.firstOrNull()
@@ -541,7 +520,7 @@ private suspend fun TransactionScope.getNoteFolderById(userId: Long, folderId: L
     return ret.toList()
 }
 
-suspend fun PgConnection.getNoteFolderByNoteId(userId: Long, noteId: Long): List<NoteWithFolderRow> {
+suspend fun PgConnection.getNoteFolderByNoteId(noteId: Long): List<NoteWithFolderRow> {
     val ret: Flow<NoteWithFolderRow> = query("""
         select 
             note_folders.id as folder_id,
@@ -551,11 +530,9 @@ suspend fun PgConnection.getNoteFolderByNoteId(userId: Long, noteId: Long): List
         from note_folders
         left join active_notes as notes
             on notes.note_folder_id = note_folders.id
-        where notes.id = $1 and
-            notes.user_id = $2
+        where notes.id = $1
     """.trimIndent()) {
         param(noteId, PostgresInt8Serializer)
-        param(userId, PostgresInt8Serializer)
     }
 
     return ret.toList()
@@ -741,40 +718,39 @@ private suspend fun TransactionScope.reassignSortOrders(noteId: Long) {
     }
 }
 
-private suspend fun TransactionScope.blocksBelongsToUser(
-    userId: Long,
-    blockId: Long,
+private suspend fun TransactionScope.isActiveNote(
+    noteId: Long,
 ): Boolean {
     @Serializable
-    data class Result(val belongs: PgBool)
+    data class Result(val exists: PgBool)
 
     return query<Result>("""
         select exists(
             select 1
-            from note_blocks b
-            join active_notes n on n.id = b.note_id
-            where b.id = $1 and n.user_id = $2
-        ) as belongs
+            from active_notes
+            where id = $1
+        ) as exists
     """.trimIndent()) {
-        param(blockId, PostgresInt8Serializer)
-        param(userId, PostgresInt8Serializer)
-    }.first().belongs
+        param(noteId, PostgresInt8Serializer)
+    }.first().exists
 }
 
-private suspend fun TransactionScope.noteBelongsToUser(
+suspend fun PgConnection.isNoteOwner(
     userId: Long,
     noteId: Long,
 ): Boolean {
     @Serializable
     data class Result(val belongs: PgBool)
 
-    return query<Result>("""
+    return query<Result>(
+        """
         select exists(
             select 1
-            from active_notes
+            from notes
             where id = $1 and user_id = $2
         ) as belongs
-    """.trimIndent()) {
+        """.trimIndent()
+    ) {
         param(noteId, PostgresInt8Serializer)
         param(userId, PostgresInt8Serializer)
     }.first().belongs

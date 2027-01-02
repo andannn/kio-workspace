@@ -37,6 +37,7 @@ import kio.note.database.getNoteBlocksFlow
 import kio.note.database.getNoteByIdAndBlocks
 import kio.note.database.getNoteFolderById
 import kio.note.database.getNoteFolderByNoteId
+import kio.note.database.isNoteOwner
 import kio.note.database.restoreNoteById
 import kio.note.database.saveCheckedToBlock
 import kio.note.database.saveIndentToBlock
@@ -172,27 +173,28 @@ interface Repository {
     suspend fun getAllNoteFolder(userId: Long, excludedFolderIds: List<Long> = emptyList()): List<NoteFolder>
     suspend fun getAllNoteMetaData(userId: Long): List<Note>
     suspend fun getTrashNotes(userId: Long): List<Note>
-    suspend fun getNoteById(userId: Long, id: Long): Note?
-    suspend fun getNoteFolderByNoteId(userId: Long, noteId: Long): NoteFolder?
-    suspend fun getNoteBlocksFlow(userId: Long, id: Long): Flow<NoteBlock>
-    suspend fun changeNoteTitleById(userId: Long, id: Long, title: String): Note?
-    suspend fun deleteNoteById(userId: Long, id: Long)
-    suspend fun restoreNoteById(userId: Long, id: Long): Note?
-    suspend fun addBlockAfter(userId: Long, noteId: Long, blockId: Long?, type: BlockType, indent: Int = 0): NoteBlock?
-    suspend fun addBlocksAfter(userId: Long, noteId: Long, blockId: Long?, blocks: List<ParsedMarkdownBlock>): List<NoteBlock>?
-    suspend fun updateNoteBlock(userId: Long, noteId: Long, blockId: Long, type: BlockType, textContent: String, extra: Any?): NoteBlock?
-    suspend fun deleteBlock(userId: Long, noteId: Long, noteBlockId: Long)
-    suspend fun saveImageToImageBlock(userId: Long, noteId: Long, noteBlockId: Long, fileSource: AsyncRawSource): NoteBlock.Image?
-    suspend fun saveTextToTextBlock(userId: Long, noteId: Long, noteBlockId: Long, content: String): NoteBlock.Text?
-    suspend fun saveCheckedToTaskListItemBlock(userId: Long, noteId: Long, noteBlockId: Long, checked: Boolean): NoteBlock.TaskListItem?
-    suspend fun saveIndentToBlock(userId: Long, noteId: Long, noteBlockId: Long, indent: Int): NoteBlock?
+    suspend fun getNoteById(id: Long): Note?
+    suspend fun isNoteOwner(userId: Long, noteId: Long): Boolean
+    suspend fun getNoteFolderByNoteId(noteId: Long): NoteFolder?
+    suspend fun getNoteBlocksFlow(id: Long): Flow<NoteBlock>
+    suspend fun changeNoteTitleById(id: Long, title: String): Note?
+    suspend fun deleteNoteById(id: Long)
+    suspend fun restoreNoteById(id: Long): Note?
+    suspend fun addBlockAfter(noteId: Long, blockId: Long?, type: BlockType, indent: Int = 0): NoteBlock?
+    suspend fun addBlocksAfter(noteId: Long, blockId: Long?, blocks: List<ParsedMarkdownBlock>): List<NoteBlock>?
+    suspend fun updateNoteBlock(noteId: Long, blockId: Long, type: BlockType, textContent: String, extra: Any?): NoteBlock?
+    suspend fun deleteBlock(noteId: Long, noteBlockId: Long)
+    suspend fun saveImageToImageBlock(noteId: Long, noteBlockId: Long, fileSource: AsyncRawSource): NoteBlock.Image?
+    suspend fun saveTextToTextBlock(noteId: Long, noteBlockId: Long, content: String): NoteBlock.Text?
+    suspend fun saveCheckedToTaskListItemBlock(noteId: Long, noteBlockId: Long, checked: Boolean): NoteBlock.TaskListItem?
+    suspend fun saveIndentToBlock(noteId: Long, noteBlockId: Long, indent: Int): NoteBlock?
 
     // folder
     suspend fun getNoteFolderById(userId: Long, folderId: Long): NoteFolder?
     suspend fun newFolder(userId: Long, folderName: String): NoteFolder
     suspend fun changeFolderName(userId: Long, folderId: Long, name: String): NoteFolder?
     suspend fun deleteNoteFolder(userId: Long, folderId: Long): NoteFolder?
-    suspend fun changeNoteFolder(userId: Long, noteId: Long, folderId: Long?): Note?
+    suspend fun changeNoteFolder(noteId: Long, folderId: Long?): Note?
 }
 
 private class RepositoryImpl(
@@ -212,52 +214,54 @@ private class RepositoryImpl(
         return pgPool.useConnection { it.getAllNote(userId) }.map { it.toNote() }
     }
 
-    override suspend fun getNoteById(userId: Long, id: Long): Note? {
+    override suspend fun getNoteById(id: Long): Note? {
         return pgPool.useConnection { connection ->
-            val result = connection.getNoteByIdAndBlocks(userId, id)
+            val result = connection.getNoteByIdAndBlocks(id)
             noteWithBlockRowToModels(result).firstOrNull()
         }
     }
 
-    override suspend fun getNoteFolderByNoteId(userId: Long, noteId: Long): NoteFolder? {
+    override suspend fun isNoteOwner(userId: Long, noteId: Long): Boolean {
+        return pgPool.useConnection { it.isNoteOwner(userId, noteId) }
+    }
+
+    override suspend fun getNoteFolderByNoteId(noteId: Long): NoteFolder? {
         return pgPool.useConnection {
-            noteWithFolderRowToModels(it.getNoteFolderByNoteId(userId, noteId)).firstOrNull()
+            noteWithFolderRowToModels(it.getNoteFolderByNoteId(noteId)).firstOrNull()
         }
     }
 
-    override suspend fun getNoteBlocksFlow(userId: Long, id: Long): Flow<NoteBlock> {
-        return pgPool.useConnection { it.getNoteBlocksFlow(userId, id).map { it.toNoteBlock() } }
+    override suspend fun getNoteBlocksFlow(id: Long): Flow<NoteBlock> {
+        return pgPool.useConnection { it.getNoteBlocksFlow(id).map { it.toNoteBlock() } }
     }
 
-    override suspend fun changeNoteTitleById(userId: Long, id: Long, title: String): Note? {
-        return pgPool.useConnection { it.changeNoteTitle(userId, id, title) }?.toNote()
+    override suspend fun changeNoteTitleById(id: Long, title: String): Note? {
+        return pgPool.useConnection { it.changeNoteTitle(id, title) }?.toNote()
     }
 
-    override suspend fun deleteNoteById(userId: Long, id: Long) {
-        pgPool.useConnection { it.deleteNoteById(userId, id) }
+    override suspend fun deleteNoteById(id: Long) {
+        pgPool.useConnection { it.deleteNoteById(id) }
     }
 
     override suspend fun getTrashNotes(userId: Long): List<Note> {
         return pgPool.useConnection { it.getTrashNotes(userId) }.map { it.toNote() }
     }
 
-    override suspend fun restoreNoteById(userId: Long, id: Long): Note? {
-        return pgPool.useConnection { it.restoreNoteById(userId, id) }?.toNote()
+    override suspend fun restoreNoteById(id: Long): Note? {
+        return pgPool.useConnection { it.restoreNoteById(id) }?.toNote()
     }
 
     override suspend fun addBlockAfter(
-        userId: Long,
         noteId: Long,
         blockId: Long?,
         type: BlockType,
         indent: Int,
     ): NoteBlock? {
-        val block = pgPool.useConnection { it.createBlockAfter(userId, noteId, type.toEntityType(), blockId, indent) }
+        val block = pgPool.useConnection { it.createBlockAfter(noteId, type.toEntityType(), blockId, indent) }
         return block?.toNoteBlock()
     }
 
     override suspend fun addBlocksAfter(
-        userId: Long,
         noteId: Long,
         blockId: Long?,
         blocks: List<ParsedMarkdownBlock>,
@@ -270,12 +274,11 @@ private class RepositoryImpl(
                 indent = it.indent,
             )
         }
-        val created = pgPool.useConnection { it.createBlocksAfter(userId, noteId, blockId, records) }
+        val created = pgPool.useConnection { it.createBlocksAfter(noteId, blockId, records) }
         return created?.map { it.toNoteBlock() }
     }
 
     override suspend fun updateNoteBlock(
-        userId: Long,
         noteId: Long,
         blockId: Long,
         type: BlockType,
@@ -284,67 +287,63 @@ private class RepositoryImpl(
     ): NoteBlock? {
         val block = pgPool.useConnection { c ->
             if (type == BlockType.TASK_LIST_ITEM) {
-                c.updateNoteBlock(userId, noteId, blockId, type.toEntityType(), textContent, checked = extra == true)
+                c.updateNoteBlock(noteId, blockId, type.toEntityType(), textContent, checked = extra == true)
             } else {
-                c.updateNoteBlock(userId, noteId, blockId, type.toEntityType(), textContent)
+                c.updateNoteBlock(noteId, blockId, type.toEntityType(), textContent)
             }
         }
         return block?.toNoteBlock()
     }
 
-    override suspend fun deleteBlock(userId: Long, noteId: Long, noteBlockId: Long) {
-        val deletedUrl = pgPool.useConnection { it.deleteBlockById(userId, noteId, noteBlockId) }
+    override suspend fun deleteBlock(noteId: Long, noteBlockId: Long) {
+        val deletedUrl = pgPool.useConnection { it.deleteBlockById(noteId, noteBlockId) }
         if (deletedUrl != null) {
             removeFile(imageUrlToLocalPath(deletedUrl))
         }
     }
 
     override suspend fun saveImageToImageBlock(
-        userId: Long,
         noteId: Long,
         noteBlockId: Long,
         fileSource: AsyncRawSource
     ): NoteBlock.Image? {
-        val oldBlock = pgPool.useConnection { it.getNoteBlocksByNoteBlockId(userId, noteBlockId) }
+        val oldBlock = pgPool.useConnection { it.getNoteBlocksByNoteBlockId(noteId, noteBlockId) }
         if (oldBlock?.type != "image") return null
 
         val newImageUrl = saveImageAndRemoveOldIfNotNull(fileSource, oldBlock.imageUrl)
 
-        return pgPool.useConnection { it.updateImageBlock(userId,noteId, noteBlockId, newImageUrl) }
+        return pgPool.useConnection { it.updateImageBlock(noteId, noteBlockId, newImageUrl) }
             ?.toNoteBlock() as? NoteBlock.Image
     }
 
     override suspend fun saveTextToTextBlock(
-        userId: Long,
         noteId: Long,
         noteBlockId: Long,
         content: String
     ): NoteBlock.Text? {
-        val block = pgPool.useConnection { it.updateContentForTextBlock(userId, noteId, noteBlockId, content) }
+        val block = pgPool.useConnection { it.updateContentForTextBlock(noteId, noteBlockId, content) }
             ?.toNoteBlock() as? NoteBlock.Text
         return block
     }
 
     override suspend fun saveCheckedToTaskListItemBlock(
-        userId: Long,
         noteId: Long,
         noteBlockId: Long,
         checked: Boolean
     ): NoteBlock.TaskListItem? {
-        val oldBlock = pgPool.useConnection { it.getNoteBlocksByNoteBlockId(userId, noteBlockId) }
+        val oldBlock = pgPool.useConnection { it.getNoteBlocksByNoteBlockId(noteId, noteBlockId) }
         if (oldBlock == null) return null
 
-        return pgPool.useConnection { it.saveCheckedToBlock(userId, noteId, noteBlockId, checked) }
+        return pgPool.useConnection { it.saveCheckedToBlock(noteId, noteBlockId, checked) }
             ?.toNoteBlock() as? NoteBlock.TaskListItem
     }
 
     override suspend fun saveIndentToBlock(
-        userId: Long,
         noteId: Long,
         noteBlockId: Long,
         indent: Int
     ): NoteBlock? {
-        return pgPool.useConnection { it.saveIndentToBlock(userId, noteId, noteBlockId, indent) }
+        return pgPool.useConnection { it.saveIndentToBlock(noteId, noteBlockId, indent) }
             ?.toNoteBlock()
     }
 
@@ -368,8 +367,8 @@ private class RepositoryImpl(
         return pgPool.useConnection { it.deleteNoteFolder(userId, folderId)?.toFolder() }
     }
 
-    override suspend fun changeNoteFolder(userId: Long, noteId: Long, folderId: Long?): Note? {
-        return pgPool.useConnection { it.changeNoteFolder(userId, noteId, folderId)?.toNote() }
+    override suspend fun changeNoteFolder(noteId: Long, folderId: Long?): Note? {
+        return pgPool.useConnection { it.changeNoteFolder(noteId, folderId)?.toNote() }
     }
 }
 
@@ -484,7 +483,7 @@ suspend fun saveImageAndRemoveOldIfNotNull(
     return "/attachments/$fileName"
 }
 
-private fun parseTableRows(textContent: String?): List<List<String>> {
+internal fun parseTableRows(textContent: String?): List<List<String>> {
     val defaultRows = listOf(listOf("", ""), listOf("", ""))
     if (textContent.isNullOrBlank()) return defaultRows
 
