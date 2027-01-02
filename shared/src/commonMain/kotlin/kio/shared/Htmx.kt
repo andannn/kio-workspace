@@ -50,6 +50,12 @@ var Tag.hxTarget: String
         attributes["hx-target"] = value
     }
 
+var Tag.hxIndicator: String
+    get() = attributes["hx-indicator"].orEmpty()
+    set(value) {
+        attributes["hx-indicator"] = value
+    }
+
 var Tag.hxPatch: String
     get() = attributes["hx-patch"].orEmpty()
     set(value) {

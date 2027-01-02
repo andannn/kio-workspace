@@ -8,6 +8,7 @@ import kio.shared.dropdownMenu
 import kio.shared.hxDelete
 import kio.shared.hxGet
 import kio.shared.hxInclude
+import kio.shared.hxIndicator
 import kio.shared.hxPatch
 import kio.shared.hxPost
 import kio.shared.hxPushUrl
@@ -360,6 +361,7 @@ private fun TagConsumer<*>.imageNoteBlock(
                     hxTrigger = "change"
                     hxTarget = "#$blockContainerId"
                     hxSwap = "outerHTML"
+                    hxIndicator = "closest .image-block-content"
 
                     attributes["hx-encoding"] = "multipart/form-data"
                 }
@@ -371,12 +373,26 @@ private fun TagConsumer<*>.imageNoteBlock(
                 span(classes = "image-upload-text") {
                     +"添加图片"
                 }
+
+                span(classes = "image-upload-loading") {
+                    span(classes = "image-upload-spinner")
+                    span(classes = "image-upload-loading-text") {
+                        +"上传中..."
+                    }
+                }
             }
         } else {
             img(
                 classes = "image-block-image",
                 src = block.url,
             )
+
+            div(classes = "image-block-loading-overlay") {
+                span(classes = "image-upload-spinner")
+                span(classes = "image-upload-loading-text") {
+                    +"上传中..."
+                }
+            }
         }
 
         div(classes = "block-toolbar") {
@@ -391,6 +407,7 @@ private fun TagConsumer<*>.imageNoteBlock(
                         hxTrigger = "change"
                         hxTarget = "#$blockContainerId"
                         hxSwap = "outerHTML"
+                        hxIndicator = "closest .image-block-content"
 
                         attributes["hx-encoding"] = "multipart/form-data"
                     }

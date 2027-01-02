@@ -568,10 +568,77 @@ hr {
     font-weight: 500;
 }
 
+.image-upload-loading {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-secondary);
+}
+
+.image-upload-spinner {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    border: 2px solid var(--border-strong);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: image-upload-spin 0.75s linear infinite;
+}
+
+.image-upload-loading-text {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+@keyframes image-upload-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 .image-block-content {
     position: relative;
     width: 100%;
     margin: 4px 0;
+}
+
+.image-block-content.htmx-request .image-upload {
+    border-color: var(--border-dashed-hover);
+    background: var(--bg-upload-hover);
+    cursor: progress;
+    pointer-events: none;
+}
+
+.image-block-content.htmx-request .image-upload-icon,
+.image-block-content.htmx-request .image-upload-text {
+    display: none;
+}
+
+.image-block-content.htmx-request .image-upload-loading {
+    display: inline-flex;
+}
+
+.image-block-loading-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 8px;
+    background: rgba(18, 19, 22, 0.68);
+    color: var(--text-primary);
+    backdrop-filter: blur(2px);
+}
+
+.image-block-content.htmx-request .image-block-loading-overlay {
+    display: flex;
+}
+
+.image-block-content.htmx-request > .block-toolbar {
+    opacity: 0;
+    pointer-events: none;
 }
 
 .image-block-image {
