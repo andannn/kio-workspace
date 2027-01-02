@@ -3,7 +3,6 @@ package kio.note.components
 import kio.note.domain.Note
 import kio.note.domain.NoteBlock
 import kio.note.domain.NoteFolder
-import kio.shared.SlashCommandItem
 import kio.shared.dropdownMenu
 import kio.shared.hxDelete
 import kio.shared.hxGet
@@ -23,8 +22,15 @@ import kio.shared.sideMenuItem
 import kio.shared.sideMenuLink
 import kio.shared.sidebarHeader
 import kio.shared.sidebarIconButton
-import kio.shared.slashCommandMenu
 import kotlinx.html.*
+
+private data class SlashCommandItem(
+    val id: String,
+    val label: String,
+    val hint: String = "/$id",
+    val keywords: List<String> = emptyList(),
+    val danger: Boolean = false,
+)
 
 private val noteBlockSlashCommands = listOf(
     SlashCommandItem("text", "正文", "/text", listOf("text", "p", "paragraph", "zw")),
@@ -47,8 +53,39 @@ private val noteBlockSlashCommands = listOf(
     SlashCommandItem("delete", "删除", "/del", listOf("del", "delete", "remove"), danger = true),
 )
 
-fun FlowContent.noteSlashCommandMenu() {
-    slashCommandMenu(items = noteBlockSlashCommands)
+fun FlowContent.noteSlashCommandMenu(
+    id: String = "slash-command-menu",
+    emptyText: String = "无匹配指令",
+) {
+    div(classes = "slash-command-menu") {
+        this.id = id
+        attributes["popover"] = "manual"
+        attributes["role"] = "listbox"
+
+        noteBlockSlashCommands.forEach { item ->
+            val classes = if (item.danger) {
+                "slash-command-item slash-command-item-danger"
+            } else {
+                "slash-command-item"
+            }
+            button(classes = classes, type = ButtonType.button) {
+                attributes["role"] = "option"
+                attributes["aria-selected"] = "false"
+                attributes["data-command-id"] = item.id
+                attributes["data-label"] = item.label
+                attributes["data-hint"] = item.hint
+                attributes["data-keywords"] = item.keywords.joinToString(",")
+
+                span(classes = "slash-command-label") { +item.label }
+                span(classes = "slash-command-hint") { +item.hint }
+            }
+        }
+
+        div(classes = "slash-command-empty") {
+            attributes["hidden"] = "hidden"
+            +emptyText
+        }
+    }
 }
 
 fun TagConsumer<*>.noteMainContentEmpty() {
