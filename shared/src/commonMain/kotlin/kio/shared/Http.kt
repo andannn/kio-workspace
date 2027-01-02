@@ -5,8 +5,10 @@ import io.ktor.http.HeadersBuilder
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kio.http.CallContext
+import kio.http.Route
 import kio.http.respondHtml
 import kio.http.respondText
+import kio.http.staticResource
 import kotlinx.html.TagConsumer
 import kotlinx.html.div
 import kotlinx.html.stream.createHTML
@@ -50,3 +52,17 @@ suspend fun CallContext.respondError(message: String) {
 inline fun <reified T> decodeJson(body: String): T = Json.decodeFromString(body)
 inline fun <reified T> json(value: T) = Json.encodeToString(value)
 inline fun html(value: TagConsumer<*>.() -> Unit) = createHTML().apply { value() }.finalize()
+
+fun Route.appStaticResources() {
+    staticResource(
+        remotePath = "/",
+        basePackage = "resource",
+        configHeaders = { path ->
+            if (path.parent?.name == "app") {
+                append(HttpHeaders.CacheControl, "no-cache")
+            } else {
+                append(HttpHeaders.CacheControl, "public, max-age=31536000, immutable")
+            }
+        }
+    )
+}

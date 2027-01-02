@@ -7,6 +7,7 @@ import kio.auth.internal.findSessionUserId
 import kio.shared.CURRENT_DATA_SOURCE
 import kio.shared.DataSourceType
 import kio.shared.DbSchema
+import kio.shared.appStaticResources
 import kio.shared.createPgPool
 import kio.shared.httpServer
 import kio.logger.AsyncLoggingBackEnd
@@ -69,13 +70,7 @@ suspend fun CoroutineScope.authApp(
                     },
                 )
 
-                staticResource(
-                    remotePath = "/",
-                    basePackage = "resource",
-                    configHeaders = {
-                        append(HttpHeaders.CacheControl, "no-cache")
-                    },
-                )
+                appStaticResources()
             }
         }
     }

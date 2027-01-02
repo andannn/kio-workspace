@@ -18,6 +18,7 @@ import kio.shared.DataSourceType
 import kio.shared.DbSchema
 import kio.shared.KIO_AUTH_PUBLIC_PORT
 import kio.shared.KIO_CHAT_PORT
+import kio.shared.appStaticResources
 import kio.shared.createPgPool
 import kio.shared.httpServer
 import kio.shared.loadDbEnv
@@ -57,13 +58,7 @@ suspend fun CoroutineScope.chatApp(serverSocket: ServerSocket) {
                     )
                 }
 
-                staticResource(
-                    remotePath = "/",
-                    basePackage = "resource",
-                    configHeaders = {
-//                        append(HttpHeaders.CacheControl, "public, max-age=31536000, immutable")
-                    }
-                )
+                appStaticResources()
             }
         }
     }

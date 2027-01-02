@@ -7,6 +7,7 @@ import kio.shared.CURRENT_DATA_SOURCE
 import kio.shared.DataSourceType
 import kio.shared.KIO_AUTH_PUBLIC_PORT
 import kio.shared.KIO_NOTE_PORT
+import kio.shared.appStaticResources
 import kio.shared.httpServer
 import kio.async.io.ServerSocket
 import kio.async.io.getEnv
@@ -52,13 +53,7 @@ suspend fun CoroutineScope.noteApp(serverSocket: ServerSocket) {
                     )
                 }
 
-                staticResource(
-                    remotePath = "/",
-                    basePackage = "resource",
-                    configHeaders = {
-                        append(HttpHeaders.CacheControl, "public, max-age=31536000, immutable")
-                    }
-                )
+                appStaticResources()
             }
         }
     }
