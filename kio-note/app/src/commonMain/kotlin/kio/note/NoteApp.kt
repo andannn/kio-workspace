@@ -39,19 +39,25 @@ suspend fun CoroutineScope.noteApp(serverSocket: ServerSocket) {
                 DefaultExceptionHandler,
                 LoggerInterceptor(),
             ) {
+                notePageRoute()
+
                 inject(AuthSession(authConfig, client)) {
                     get("/") { call -> call.noteMainPage() }
 
                     notesRoute()
 
-                    staticResource(
-                        remotePath = "/attachments",
-                        basePackage = "data/uploads",
-                        configHeaders = {
-                            append(HttpHeaders.CacheControl, "public, max-age=31536000, immutable")
-                        }
-                    )
+                    route("/notes") {
+                        noteRoute()
+                    }
                 }
+
+                staticResource(
+                    remotePath = "/attachments",
+                    basePackage = "data/uploads",
+                    configHeaders = {
+                        append(HttpHeaders.CacheControl, "public, max-age=31536000, immutable")
+                    }
+                )
 
                 appStaticResources()
             }

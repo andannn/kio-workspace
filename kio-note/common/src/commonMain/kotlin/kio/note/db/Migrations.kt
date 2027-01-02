@@ -14,6 +14,7 @@ val migrations get() = listOf(
     migration_7,
     migration_8,
     migration_9,
+    migration_10,
 )
 
 suspend fun PgConnection.dropAllTables() {
@@ -192,6 +193,21 @@ drop view if exists active_notes;
 
 alter table notes
 drop column if exists tags;
+
+create or replace view active_notes as
+select * from notes
+where delete_at is null;
+    """.trimIndent()
+)
+
+val migration_10 = Migration(
+    version = 10,
+    name = "migration_10",
+    sql = """
+drop view if exists active_notes;
+
+alter table notes
+add column is_public boolean not null default false;
 
 create or replace view active_notes as
 select * from notes

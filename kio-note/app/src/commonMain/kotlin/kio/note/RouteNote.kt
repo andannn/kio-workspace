@@ -3,7 +3,10 @@ package kio.note
 import io.ktor.http.HttpStatusCode
 import kio.auth.sdk.AuthClient
 import kio.auth.sdk.AuthConfig
+import kio.auth.sdk.OptionalAuthSession
+import kio.auth.sdk.optionalAuthUser
 import kio.auth.sdk.requireAuthUser
+import kio.auth.sdk.respondUnauthorizedRedirect
 import kio.compression.writeZip
 import kio.http.CallContext
 import kio.http.CallInterceptor
@@ -37,11 +40,24 @@ import kotlinx.html.ul
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
+context(_: Repository, authConfig: AuthConfig, authClient: AuthClient)
+fun Route.notePageRoute() {
+    route("/notes/{id}") {
+        inject(OptionalAuthSession(authConfig, authClient), NoteId(), NoteAccess()) {
+            get { call ->
+                when (requireNoteAccess()) {
+                    NoteAccessLevel.Owner -> call.noteMainPage(noteId = requireNoteId())
+                    NoteAccessLevel.PublicReadOnly -> call.respond(HttpStatusCode.NotImplemented)
+                }
+            }
+        }
+    }
+}
+
 context(_: Repository, _: AuthConfig, _: AuthClient)
 fun Route.noteRoute() {
     route("/{id}") {
         inject(NoteId(), NoteOwner()) {
-            get { call -> call.noteMainPage(noteId = requireNoteId()) }
             delete { call -> call.handleDeleteNote() }
             post("restore") { call -> call.handleRestoreNote() }
 
@@ -54,6 +70,42 @@ fun Route.noteRoute() {
             noteBlocks()
         }
     }
+}
+
+sealed interface NoteAccessLevel {
+    data object Owner : NoteAccessLevel
+    data object PublicReadOnly : NoteAccessLevel
+}
+
+suspend fun requireNoteAccess(): NoteAccessLevel {
+    return currentCoroutineContext()[CoroutineNoteAccess]?.access ?: error("no NoteAccess")
+}
+
+context(repo: Repository, authConfig: AuthConfig)
+fun NoteAccess() = CallInterceptor { call, proceed ->
+    val noteId = requireNoteId()
+    val user = optionalAuthUser()
+    val access = when {
+        user != null && repo.isNoteOwner(userId = user.userId, noteId = noteId) -> NoteAccessLevel.Owner
+        repo.isNotePublic(noteId = noteId) -> NoteAccessLevel.PublicReadOnly
+        else -> null
+    }
+
+    if (access != null) {
+        withContext(CoroutineNoteAccess(access)) {
+            proceed(call)
+        }
+    } else if (user == null) {
+        call.respondUnauthorizedRedirect(authConfig)
+    } else {
+        call.respond(HttpStatusCode.Forbidden)
+    }
+}
+
+private data class CoroutineNoteAccess(
+    val access: NoteAccessLevel,
+) : AbstractCoroutineContextElement(CoroutineNoteAccess) {
+    companion object Key : CoroutineContext.Key<CoroutineNoteAccess>
 }
 
 

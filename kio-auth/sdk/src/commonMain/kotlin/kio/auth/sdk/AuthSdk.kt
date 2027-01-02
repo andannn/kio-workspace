@@ -27,12 +27,13 @@ data class AuthConfig(
     val cookieName: String = "session",
 )
 
+suspend fun optionalAuthUser(): AuthUser? =
+    currentCoroutineContext()[CoroutineAuthUser]?.user
+
 suspend fun requireAuthUser(): AuthUser =
-    checkNotNull(currentCoroutineContext()[CoroutineAuthUser]?.user) {
+    checkNotNull(optionalAuthUser()) {
         "No AuthUser in current CoroutineContext; make sure AuthSession() interceptor is installed."
     }
-
-suspend fun requireAuthUserOrNull(): AuthUser? = currentCoroutineContext()[CoroutineAuthUser]?.user
 
 internal data class CoroutineAuthUser(
     val user: AuthUser,

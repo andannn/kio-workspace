@@ -25,7 +25,23 @@ fun AuthSession(
     }
 }
 
-private suspend fun CallContext.respondUnauthorizedRedirect(config: AuthConfig) {
+fun OptionalAuthSession(
+    config: AuthConfig,
+    client: AuthClient,
+): CallInterceptor = CallInterceptor { call, proceed ->
+    val sessionId = call.requestCookies()[config.cookieName]
+    val user = if (sessionId.isNullOrBlank()) null else client.getSessionUser(sessionId)
+
+    if (user == null) {
+        proceed(call)
+    } else {
+        withContext(CoroutineAuthUser(user)) {
+            proceed(call)
+        }
+    }
+}
+
+suspend fun CallContext.respondUnauthorizedRedirect(config: AuthConfig) {
     val accept = requestHeaders[HttpHeaders.Accept].orEmpty()
     if (accept.contains("application/json", ignoreCase = true) &&
         !accept.contains("text/html", ignoreCase = true)

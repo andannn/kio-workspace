@@ -755,3 +755,22 @@ suspend fun PgConnection.isNoteOwner(
         param(userId, PostgresInt8Serializer)
     }.first().belongs
 }
+
+suspend fun PgConnection.isNotePublic(
+    noteId: Long,
+): Boolean {
+    @Serializable
+    data class Result(val isPublic: PgBool)
+
+    return query<Result>(
+        """
+        select exists(
+            select 1
+            from active_notes
+            where id = $1 and is_public = true
+        ) as is_public
+        """.trimIndent()
+    ) {
+        param(noteId, PostgresInt8Serializer)
+    }.first().isPublic
+}

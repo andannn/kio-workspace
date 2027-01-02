@@ -38,6 +38,7 @@ import kio.note.database.getNoteByIdAndBlocks
 import kio.note.database.getNoteFolderById
 import kio.note.database.getNoteFolderByNoteId
 import kio.note.database.isNoteOwner
+import kio.note.database.isNotePublic
 import kio.note.database.restoreNoteById
 import kio.note.database.saveCheckedToBlock
 import kio.note.database.saveIndentToBlock
@@ -175,6 +176,7 @@ interface Repository {
     suspend fun getTrashNotes(userId: Long): List<Note>
     suspend fun getNoteById(id: Long): Note?
     suspend fun isNoteOwner(userId: Long, noteId: Long): Boolean
+    suspend fun isNotePublic(noteId: Long): Boolean
     suspend fun getNoteFolderByNoteId(noteId: Long): NoteFolder?
     suspend fun getNoteBlocksFlow(id: Long): Flow<NoteBlock>
     suspend fun changeNoteTitleById(id: Long, title: String): Note?
@@ -223,6 +225,10 @@ private class RepositoryImpl(
 
     override suspend fun isNoteOwner(userId: Long, noteId: Long): Boolean {
         return pgPool.useConnection { it.isNoteOwner(userId, noteId) }
+    }
+
+    override suspend fun isNotePublic(noteId: Long): Boolean {
+        return pgPool.useConnection { it.isNotePublic(noteId) }
     }
 
     override suspend fun getNoteFolderByNoteId(noteId: Long): NoteFolder? {
