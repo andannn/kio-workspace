@@ -99,6 +99,12 @@ class MigrationTest {
         assertIs<MigrationResult.Success>(migrate(migrations, targetVersion = 7))
     }
 
+    @Test
+    fun migrateFromVer9To10() = withTestPgDatabase {
+        assertIs<MigrationResult.Success>(migrate(migrations, targetVersion = 9))
+        assertIs<MigrationResult.Success>(migrate(migrations, targetVersion = 10))
+    }
+
     fun withTestPgDatabase(
         block: suspend PgConnection.() -> Unit
     ) = runPollEventLoop(Select) {

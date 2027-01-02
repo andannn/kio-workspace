@@ -26,9 +26,11 @@ import kio.note.components.noteFolders
 import kio.note.components.noteItem
 import kio.note.components.noteList
 import kio.note.components.noteMainContentEmpty
+import kio.note.components.noteShareBar
 import kio.note.components.trashNoteList
 import kio.note.domain.Repository
 import kio.note.page.noteMainPage
+import kio.note.page.sharedNotePage
 import kio.note.util.writeMarkdownFolder
 import kio.shared.hxSwapOob
 import kotlinx.coroutines.currentCoroutineContext
@@ -40,14 +42,21 @@ import kotlinx.html.ul
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
-context(_: Repository, authConfig: AuthConfig, authClient: AuthClient)
+context(repo: Repository, authConfig: AuthConfig, authClient: AuthClient)
 fun Route.notePageRoute() {
     route("/notes/{id}") {
         inject(OptionalAuthSession(authConfig, authClient), NoteId(), NoteAccess()) {
             get { call ->
                 when (requireNoteAccess()) {
                     NoteAccessLevel.Owner -> call.noteMainPage(noteId = requireNoteId())
-                    NoteAccessLevel.PublicReadOnly -> call.respond(HttpStatusCode.NotImplemented)
+                    NoteAccessLevel.PublicReadOnly -> {
+                        val note = repo.getNoteById(requireNoteId())
+                        if (note == null) {
+                            call.respond(HttpStatusCode.NotFound)
+                        } else {
+                            call.sharedNotePage(note)
+                        }
+                    }
                 }
             }
         }
@@ -64,8 +73,9 @@ fun Route.noteRoute() {
             post("change_folder") { call -> call.handleChangeFolder() }
             get("target_folder_list") { call -> call.handleGetMoveTargetFolders() }
             get("export") { call -> call.handleExportNote() }
-            get("editor") { call -> call.handleGetNote() }
+            get("editor") { call -> call.handleGetNoteEditor() }
             patch("title") { call -> call.handleChangeTitle() }
+            post("share") { call -> call.handleToggleShare() }
 
             noteBlocks()
         }
@@ -229,8 +239,9 @@ private suspend fun CallContext.handleDeleteNote() {
 }
 
 context(repo: Repository)
-private suspend fun CallContext.handleGetNote() {
+private suspend fun CallContext.handleGetNoteEditor() {
     val id = requireNoteId()
+    val editable = requestParameters["editable"]?.toBooleanStrictOrNull() ?: false
 
     val note = repo.getNoteById(id)
     if (note == null) {
@@ -240,7 +251,30 @@ private suspend fun CallContext.handleGetNote() {
 
     respondHtml {
         title { +"${note.title} - Knote" }
-        noteContent(note, focusTitle = false)
+        noteContent(note, focusTitle = false, readOnly = !editable, showOwnerActions = true)
+    }
+}
+
+context(repo: Repository)
+private suspend fun CallContext.handleToggleShare() {
+    val id = requireNoteId()
+    val isPublicParam = requestParameters["isPublic"]?.toBooleanStrictOrNull()
+    val targetPublic = isPublicParam ?: run {
+        val current = repo.getNoteById(id) ?: run {
+            respond(HttpStatusCode.NotFound)
+            return
+        }
+        !current.isPublic
+    }
+
+    val updated = repo.setNotePublicShare(id, targetPublic)
+    if (updated == null) {
+        respond(HttpStatusCode.NotFound)
+        return
+    }
+
+    respondHtml {
+        noteShareBar(updated)
     }
 }
 

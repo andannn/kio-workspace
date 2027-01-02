@@ -695,6 +695,48 @@ body {
     display: none;
 }
 
+.toggle-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: auto;
+    height: 30px;
+    padding: 0 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-full);
+    background: var(--bg-primary);
+    color: var(--text-secondary);
+    opacity: 1;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.toggle-pill:hover {
+    opacity: 1;
+    background: var(--hover-bg);
+    color: var(--text-primary);
+}
+
+.toggle-pill.is-enabled {
+    color: var(--primary-color);
+    border-color: var(--primary-color);
+    background: color-mix(in srgb, var(--primary-color) 12%, var(--bg-primary));
+}
+
+.toggle-pill.is-enabled:hover {
+    background: color-mix(in srgb, var(--primary-color) 18%, var(--bg-primary));
+}
+
+.toggle-pill svg {
+    flex-shrink: 0;
+}
+
 .menu-popup {
     position: absolute;
     top: 34px;

@@ -34,12 +34,6 @@
     width: 100%;
 }
 
-.members-toggle.active {
-    background: var(--selected-bg);
-    border-color: var(--primary-color);
-    color: var(--primary-color);
-}
-
 .chat-conversation {
     display: flex;
     flex: 1;
@@ -127,29 +121,6 @@
 
 .btn-voice.voice-active:hover {
     background: var(--danger-hover);
-}
-
-.members-toggle {
-    padding: 7px 14px;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-full);
-    background: transparent;
-    color: var(--text-secondary);
-    font: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
-}
-
-.members-toggle:hover {
-    background: var(--hover-bg);
-    color: var(--text-primary);
-}
-
-.members-toggle[aria-expanded="true"] {
-    background: var(--selected-bg);
-    border-color: var(--primary-color);
-    color: var(--primary-color);
 }
 
 /* 语音参与者条目 */

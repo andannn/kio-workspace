@@ -39,17 +39,13 @@ suspend fun CoroutineScope.noteApp(serverSocket: ServerSocket) {
                 DefaultExceptionHandler,
                 LoggerInterceptor(),
             ) {
-                notePageRoute()
-
                 inject(AuthSession(authConfig, client)) {
                     get("/") { call -> call.noteMainPage() }
 
                     notesRoute()
-
-                    route("/notes") {
-                        noteRoute()
-                    }
                 }
+
+                notePageRoute()
 
                 staticResource(
                     remotePath = "/attachments",

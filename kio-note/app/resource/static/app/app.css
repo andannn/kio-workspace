@@ -156,6 +156,7 @@
    ========================================================================== */
 
 .note-document {
+    position: relative;
     width: min(100%, var(--editor-width));
     margin: 0 auto;
     padding: 72px 48px 160px;
@@ -198,6 +199,33 @@
 }
 
 .note-title::placeholder {
+    color: var(--text-muted);
+}
+
+.note-top-actions {
+    position: absolute;
+    top: 24px;
+    right: 48px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.note-share-bar {
+    position: relative;
+}
+
+.note-share-popup {
+    right: 0;
+    left: auto;
+    min-width: 220px;
+}
+
+.note-share-hint {
+    margin: 4px 8px 8px;
+    font-size: 12px;
+    line-height: 1.4;
     color: var(--text-muted);
 }
 

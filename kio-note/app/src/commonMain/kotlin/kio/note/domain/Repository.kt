@@ -42,6 +42,7 @@ import kio.note.database.isNotePublic
 import kio.note.database.restoreNoteById
 import kio.note.database.saveCheckedToBlock
 import kio.note.database.saveIndentToBlock
+import kio.note.database.setNotePublicShare
 import kio.note.database.updateContentForTextBlock
 import kio.note.database.updateImageBlock
 import kio.note.database.updateNoteBlock
@@ -88,6 +89,7 @@ data class Note(
     val id: Long,
     val title: String,
     val blocks: List<NoteBlock> = listOf(),
+    val isPublic: Boolean = false,
 )
 
 sealed interface NoteBlock {
@@ -177,6 +179,7 @@ interface Repository {
     suspend fun getNoteById(id: Long): Note?
     suspend fun isNoteOwner(userId: Long, noteId: Long): Boolean
     suspend fun isNotePublic(noteId: Long): Boolean
+    suspend fun setNotePublicShare(noteId: Long, isPublic: Boolean): Note?
     suspend fun getNoteFolderByNoteId(noteId: Long): NoteFolder?
     suspend fun getNoteBlocksFlow(id: Long): Flow<NoteBlock>
     suspend fun changeNoteTitleById(id: Long, title: String): Note?
@@ -229,6 +232,10 @@ private class RepositoryImpl(
 
     override suspend fun isNotePublic(noteId: Long): Boolean {
         return pgPool.useConnection { it.isNotePublic(noteId) }
+    }
+
+    override suspend fun setNotePublicShare(noteId: Long, isPublic: Boolean): Note? {
+        return pgPool.useConnection { it.setNotePublicShare(noteId, isPublic) }?.toNote()
     }
 
     override suspend fun getNoteFolderByNoteId(noteId: Long): NoteFolder? {
@@ -378,7 +385,11 @@ private class RepositoryImpl(
     }
 }
 
-private fun NotesEntity.toNote(): Note = Note(id = id, title = title)
+private fun NotesEntity.toNote(): Note = Note(
+    id = id,
+    title = title,
+    isPublic = isPublic,
+)
 private fun NoteFolderEntity.toFolder(notes: List<Note> = emptyList()): NoteFolder = NoteFolder(id = id, name = name, notes = notes)
 private fun noteWithFolderRowToModels(
     rows: List<NoteWithFolderRow>,
@@ -399,9 +410,11 @@ private fun noteWithBlockRowToModels(
     rows: List<NoteWithBlockRow>,
 ): List<Note> =
     rows.groupBy { it.id }.map { (noteId, items) ->
+        val first = items.first()
         Note(
             id = noteId,
-            title = items.first().title,
+            title = first.title,
+            isPublic = first.isPublic,
             blocks = items.mapNotNull { item ->
                 NoteBlockEntity(
                     id = item.blockId ?: return@mapNotNull null,

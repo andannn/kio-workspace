@@ -194,9 +194,9 @@ fun TagConsumer<*>.chatRoomContent(room: Room, isOwner: Boolean = false) {
                         +"加入语音"
                     }
 
-                    button(type = ButtonType.button, classes = "members-toggle") {
+                    pillButton(enabled = false) {
                         attributes["aria-controls"] = "room-members-panel"
-                        attributes["onclick"] = "const p = document.getElementById('room-members-panel'); if (p) { p.hidden = !p.hidden; this.classList.toggle('active', !p.hidden); }"
+                        attributes["onclick"] = "const p = document.getElementById('room-members-panel'); if (p) { p.hidden = !p.hidden; this.classList.toggle('is-enabled', !p.hidden); }"
                         +"成员"
                     }
                 }

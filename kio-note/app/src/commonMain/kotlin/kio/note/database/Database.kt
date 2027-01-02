@@ -216,6 +216,7 @@ data class NoteWithBlockRow(
     val updateAt: PgTimestampTz,
     val userId: PgInt8,
     val folderId: PgInt8?,
+    val isPublic: PgBool = false,
     val blockId: PgInt8?,
     val type: PgText?,
     val sortOrder: PgInt8?,
@@ -229,6 +230,7 @@ suspend fun PgConnection.getNoteByIdAndBlocks(noteId: PgInt8): List<NoteWithBloc
     val rows = query<NoteWithBlockRow>(
         """
         select n.id, n.title, n.create_at, n.update_at, n.user_id, n.note_folder_id,
+               n.is_public,
                b.id as block_id, b.type, b.sort_order, b.text_content, b.image_url, b.checked, b.indent
         from active_notes n
         left join note_blocks b on b.note_id = n.id
@@ -240,6 +242,24 @@ suspend fun PgConnection.getNoteByIdAndBlocks(noteId: PgInt8): List<NoteWithBloc
     }
 
     return rows.toList()
+}
+
+suspend fun PgConnection.setNotePublicShare(
+    noteId: Long,
+    isPublic: Boolean,
+): NotesEntity? {
+    val ret: Flow<NotesEntity> = query(
+        """
+        update notes
+        set is_public = $2
+        where id = $1 and delete_at is null
+        returning *
+        """.trimIndent()
+    ) {
+        param(noteId, PostgresInt8Serializer)
+        param(isPublic, PostgresBoolSerializer)
+    }
+    return ret.firstOrNull()
 }
 
 suspend fun PgConnection.getNoteBlocksByNoteBlockId(noteId: Long, noteBlockId: PgInt8): NoteBlockEntity? {

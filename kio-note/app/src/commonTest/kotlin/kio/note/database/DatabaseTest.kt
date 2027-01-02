@@ -30,6 +30,30 @@ abstract class DatabaseTest {
     }
 
     @Test
+    fun publicShareNoteTest() = withTestPgDatabase {
+        val note = createNoteForUser("shared note", 1)
+        createBlockAfter(note.id, "text", null)!!
+
+        // Not public initially
+        assertFalse(isNotePublic(note.id))
+
+        // Enable public share
+        val shared = setNotePublicShare(note.id, isPublic = true)
+        assertEquals(true, shared?.isPublic)
+        assertTrue(isNotePublic(note.id))
+
+        // Disable public share
+        val disabled = setNotePublicShare(note.id, isPublic = false)
+        assertEquals(false, disabled?.isPublic)
+        assertFalse(isNotePublic(note.id))
+
+        // Deleting note hides public view
+        setNotePublicShare(note.id, isPublic = true)
+        deleteNoteById(note.id)
+        assertFalse(isNotePublic(note.id))
+    }
+
+    @Test
     fun isNoteOwnerTest() = withTestPgDatabase {
         val note = createNoteForUser("new note", 1)
         assertTrue(isNoteOwner(1, note.id))

@@ -68,7 +68,7 @@ private suspend fun CallContext.handleNewNote() {
             this.id = "note-content"
             hxSwapOob = "innerHTML"
 
-            noteContent(newNote, focusTitle = true)
+            noteContent(newNote, focusTitle = true, readOnly = false, showOwnerActions = true)
         }
     }
 }

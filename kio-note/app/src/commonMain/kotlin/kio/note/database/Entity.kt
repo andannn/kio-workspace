@@ -62,6 +62,8 @@ data class NotesEntity(
     val folderId: PgInt8?,
     @SerialName("delete_at")
     val deleteAt: PgTimestampTz? = null,
+    @SerialName("is_public")
+    val isPublic: PgBool = false,
 )
 
 @Serializable

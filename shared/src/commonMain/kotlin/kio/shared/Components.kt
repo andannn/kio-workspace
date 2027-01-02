@@ -185,6 +185,16 @@ fun DIV.sidebarIconButton(
     }
 }
 
+fun FlowContent.pillButton(
+    enabled: Boolean,
+    extraClasses: String? = null,
+    block: BUTTON.() -> Unit,
+) {
+    val base = if (enabled) "toggle-pill is-enabled" else "toggle-pill"
+    val classes = if (extraClasses.isNullOrBlank()) base else "$base $extraClasses"
+    button(classes = classes, type = ButtonType.button, block = block)
+}
+
 fun TagConsumer<*>.dropdownMenu(
     menuClasses: String = "menu",
     triggerClasses: String = "menu-trigger",

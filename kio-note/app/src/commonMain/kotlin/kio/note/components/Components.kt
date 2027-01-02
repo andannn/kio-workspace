@@ -4,6 +4,7 @@ import kio.note.domain.Note
 import kio.note.domain.NoteBlock
 import kio.note.domain.NoteFolder
 import kio.shared.dropdownMenu
+import kio.shared.pillButton
 import kio.shared.hxDelete
 import kio.shared.hxGet
 import kio.shared.hxInclude
@@ -290,13 +291,95 @@ fun TagConsumer<*>.noteItem(
     }
 }
 
-fun TagConsumer<*>.noteContent(note: Note, focusTitle: Boolean = false, readOnly: Boolean = false) {
+fun TagConsumer<*>.noteShareBar(note: Note) {
+    div(classes = "note-share-bar") {
+        id = "note-share-bar"
+        dropdownMenu(
+            menuClasses = "menu note-share-menu",
+            triggerClasses = if (note.isPublic) {
+                "menu-trigger toggle-pill is-enabled"
+            } else {
+                "menu-trigger toggle-pill"
+            },
+            popupClasses = "menu-popup note-share-popup",
+            trigger = {
+                unsafe {
+                    raw(
+                        if (note.isPublic) {
+                            """<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>"""
+                        } else {
+                            """<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>"""
+                        }
+                    )
+                }
+                +(if (note.isPublic) "已公开" else "私密")
+            },
+            content = {
+                if (note.isPublic) {
+                    p(classes = "note-share-hint") {
+                        +"任何拥有此链接的人均可只读查看"
+                    }
+                    button(classes = "menu-item", type = ButtonType.button) {
+                        attributes["onclick"] =
+                            "navigator.clipboard.writeText(window.location.origin + '/notes/${note.id}'); const b = this; b.textContent = '已复制链接'; setTimeout(() => { b.textContent = '复制链接'; }, 1500);"
+                        +"复制链接"
+                    }
+                    hr {}
+                    button(classes = "menu-item is-danger", type = ButtonType.button) {
+                        hxPost = "/notes/${note.id}/share?isPublic=false"
+                        hxTarget = "#note-share-bar"
+                        hxSwap = "outerHTML"
+                        +"关闭公开分享"
+                    }
+                } else {
+                    p(classes = "note-share-hint") {
+                        +"开启后，访客可通过链接只读查看此笔记"
+                    }
+                    button(classes = "menu-item", type = ButtonType.button) {
+                        hxPost = "/notes/${note.id}/share?isPublic=true"
+                        hxTarget = "#note-share-bar"
+                        hxSwap = "outerHTML"
+                        +"开启公开分享"
+                    }
+                }
+            },
+        )
+    }
+}
+
+fun TagConsumer<*>.noteContent(
+    note: Note,
+    focusTitle: Boolean = false,
+    readOnly: Boolean = false,
+    showOwnerActions: Boolean = false,
+) {
     article(classes = "note-document") {
         if (!readOnly) {
             hiddenInput {
                 id = "current-note-id"
                 name = "currentNoteId"
                 value = note.id.toString()
+            }
+        }
+
+        if (showOwnerActions) {
+            div(classes = "note-top-actions") {
+                pillButton(enabled = !readOnly) {
+                    hxGet = "/notes/${note.id}/editor?editable=${readOnly}"
+                    hxTarget = "#note-content"
+                    hxSwap = "innerHTML"
+                    unsafe {
+                        raw(
+                            if (readOnly) {
+                                """<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>"""
+                            } else {
+                                """<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg>"""
+                            }
+                        )
+                    }
+                    +(if (readOnly) "只读" else "编辑中")
+                }
+                noteShareBar(note)
             }
         }
 
