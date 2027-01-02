@@ -117,7 +117,7 @@ private suspend fun CallContext.handleUploadImageBlock() {
     }
 
     respondHtml {
-        noteBlock(noteId, image, autoFocus = true)
+        noteBlock(noteId, image)
     }
 }
 
@@ -146,7 +146,7 @@ private suspend fun CallContext.handleAddBlockAfter() {
     }
 
     respondHtml {
-        noteBlock(noteId, newBlock, autoFocus = true)
+        noteBlock(noteId, newBlock)
     }
 }
 
@@ -254,6 +254,6 @@ private suspend fun CallContext.respondUpdatedBlock(
     }
 
     respondHtml {
-        noteBlock(noteId, block, autoFocus = true)
+        noteBlock(noteId, block)
     }
 }

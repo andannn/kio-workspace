@@ -278,7 +278,7 @@ private suspend fun CallContext.handleAddFirstBlock() {
     }
 
     respondHtml {
-        noteBlock(noteId, block, autoFocus = true)
+        noteBlock(noteId, block)
     }
 }
 

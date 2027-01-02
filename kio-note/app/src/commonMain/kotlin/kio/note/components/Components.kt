@@ -323,7 +323,7 @@ fun TagConsumer<*>.noteContent(note: Note, focusTitle: Boolean = false, readOnly
             id = "note-blocks-${note.id}"
 
             note.blocks.forEach { block ->
-                noteBlock(note.id, block, autoFocus = false, readOnly = readOnly)
+                noteBlock(note.id, block, readOnly = readOnly)
             }
         }
     }
@@ -332,7 +332,6 @@ fun TagConsumer<*>.noteContent(note: Note, focusTitle: Boolean = false, readOnly
 fun TagConsumer<*>.noteBlock(
     noteId: Long,
     block: NoteBlock,
-    autoFocus: Boolean = false,
     readOnly: Boolean = false,
 ) {
     div(classes = "note-block") {
@@ -341,35 +340,35 @@ fun TagConsumer<*>.noteBlock(
 
         when (block) {
             is NoteBlock.Text -> {
-                textNoteBlock(noteId, block, autoFocus, readOnly)
+                textNoteBlock(noteId, block, readOnly)
             }
 
             is NoteBlock.Image -> {
-                imageNoteBlock(blockContainerId, noteId, block, autoFocus, readOnly)
+                imageNoteBlock(blockContainerId, noteId, block, readOnly)
             }
 
             is NoteBlock.TaskListItem -> {
-                taskListItemBlock(noteId, block, autoFocus, readOnly)
+                taskListItemBlock(noteId, block, readOnly)
             }
 
             is NoteBlock.BulletListItem -> {
-                bulletListItemBlock(noteId, block, autoFocus, readOnly)
+                bulletListItemBlock(noteId, block, readOnly)
             }
 
             is NoteBlock.OrderedListItem -> {
-                orderedListItemBlock(noteId, block, autoFocus, readOnly)
+                orderedListItemBlock(noteId, block, readOnly)
             }
 
             is NoteBlock.Code -> {
-                codeNoteBlock(noteId, block, autoFocus, readOnly)
+                codeNoteBlock(noteId, block, readOnly)
             }
 
             is NoteBlock.Hr -> {
-                hrNoteBlock(noteId, block, autoFocus, readOnly)
+                hrNoteBlock(noteId, block, readOnly)
             }
 
             is NoteBlock.Table -> {
-                tableNoteBlock(noteId, block, autoFocus, readOnly)
+                tableNoteBlock(noteId, block, readOnly)
             }
         }
 
@@ -404,13 +403,11 @@ private fun TagConsumer<*>.noteBlockText(
     blockId: Long,
     classes: String,
     text: String,
-    autoFocus: Boolean,
     readOnly: Boolean,
     placeholderText: String? = null,
 ) {
     noteTextElement(classes = classes, text = text, readOnly = readOnly) {
         id = "block-input-$blockId"
-        this.autoFocus = autoFocus
         if (placeholderText != null) {
             placeholder = placeholderText
         }
@@ -428,22 +425,15 @@ private fun TagConsumer<*>.imageNoteBlock(
     blockContainerId: String,
     noteId: Long,
     block: NoteBlock.Image,
-    autoFocus: Boolean = false,
     readOnly: Boolean = false,
 ) {
     div(classes = "image-block-content") {
         if (!readOnly) {
             attributes["tabindex"] = "-1"
             attributes["onclick"] = "this.focus()"
-
             attributes["data-note-id"] = noteId.toString()
             attributes["data-block-id"] = block.blockId.toString()
-
             attributes["onkeydown"] = "handleTextBlockKeyDown(event, this)"
-
-            if (autoFocus) {
-                attributes["autofocus"] = "autofocus"
-            }
         }
 
         if (block.url == null) {
@@ -524,7 +514,6 @@ private fun TagConsumer<*>.imageNoteBlock(
 private fun TagConsumer<*>.taskListItemBlock(
     noteId: Long,
     block: NoteBlock.TaskListItem,
-    autoFocus: Boolean = false,
     readOnly: Boolean = false,
 ) {
     div(classes = "task-list-item") {
@@ -547,7 +536,6 @@ private fun TagConsumer<*>.taskListItemBlock(
             blockId = block.blockId,
             classes = "text-block text-content task-list-text",
             text = block.text,
-            autoFocus = autoFocus,
             readOnly = readOnly,
         )
     }
@@ -556,7 +544,6 @@ private fun TagConsumer<*>.taskListItemBlock(
 private fun TagConsumer<*>.bulletListItemBlock(
     noteId: Long,
     block: NoteBlock.BulletListItem,
-    autoFocus: Boolean = false,
     readOnly: Boolean = false,
 ) {
     div(classes = "bullet-list-item") {
@@ -572,7 +559,6 @@ private fun TagConsumer<*>.bulletListItemBlock(
             blockId = block.blockId,
             classes = "text-block text-content bullet-list-text",
             text = block.text,
-            autoFocus = autoFocus,
             readOnly = readOnly,
         )
     }
@@ -581,15 +567,9 @@ private fun TagConsumer<*>.bulletListItemBlock(
 private fun TagConsumer<*>.codeNoteBlock(
     noteId: Long,
     block: NoteBlock.Code,
-    autoFocus: Boolean = false,
     readOnly: Boolean = false,
 ) {
-    div {
-        classes = if (!readOnly && autoFocus) {
-            setOf("code-block", "is-editing")
-        } else {
-            setOf("code-block")
-        }
+    div(classes = "code-block") {
         attributes["aria-label"] = "代码块"
         if (!readOnly) {
             attributes["tabindex"] = "0"
@@ -637,7 +617,6 @@ private fun TagConsumer<*>.codeNoteBlock(
 private fun TagConsumer<*>.orderedListItemBlock(
     noteId: Long,
     block: NoteBlock.OrderedListItem,
-    autoFocus: Boolean = false,
     readOnly: Boolean = false,
 ) {
     div(classes = "ordered-list-item") {
@@ -654,7 +633,6 @@ private fun TagConsumer<*>.orderedListItemBlock(
             blockId = block.blockId,
             classes = "text-block text-content ordered-list-text",
             text = block.text,
-            autoFocus = autoFocus,
             readOnly = readOnly,
         )
     }
@@ -663,7 +641,6 @@ private fun TagConsumer<*>.orderedListItemBlock(
 private fun TagConsumer<*>.hrNoteBlock(
     noteId: Long,
     block: NoteBlock.Hr,
-    autoFocus: Boolean = false,
     readOnly: Boolean = false,
 ) {
     div(classes = "hr-block") {
@@ -673,9 +650,6 @@ private fun TagConsumer<*>.hrNoteBlock(
             attributes["data-note-id"] = noteId.toString()
             attributes["data-block-id"] = block.blockId.toString()
             attributes["onkeydown"] = "handleTextBlockKeyDown(event, this)"
-            if (autoFocus) {
-                attributes["autofocus"] = "autofocus"
-            }
         }
         hr(classes = "hr-line") {}
     }
@@ -684,7 +658,6 @@ private fun TagConsumer<*>.hrNoteBlock(
 private fun TagConsumer<*>.tableNoteBlock(
     noteId: Long,
     block: NoteBlock.Table,
-    autoFocus: Boolean = false,
     readOnly: Boolean = false,
 ) {
     val tableRows = block.rows.ifEmpty { listOf(listOf("", ""), listOf("", "")) }
@@ -719,16 +692,13 @@ private fun TagConsumer<*>.tableNoteBlock(
             table(classes = "note-table") {
                 thead {
                     tr {
-                        tableRows.first().forEachIndexed { colIndex, cell ->
+                        tableRows.first().forEach { cell ->
                             th {
                                 noteTextElement(
                                     classes = "table-cell-input table-cell-header",
                                     text = cell,
                                     readOnly = readOnly,
                                 ) {
-                                    if (autoFocus && colIndex == 0) {
-                                        this.autoFocus = true
-                                    }
                                     attributes["oninput"] = "scheduleTableSave(this.closest('.table-block'))"
                                     attributes["onkeydown"] = "handleTableCellKeyDown(event, this)"
                                 }
@@ -762,7 +732,6 @@ private fun TagConsumer<*>.tableNoteBlock(
 private fun TagConsumer<*>.textNoteBlock(
     noteId: Long,
     block: NoteBlock.Text,
-    autoFocus: Boolean = false,
     readOnly: Boolean = false,
 ) {
     val blockClass = when (block) {
@@ -780,7 +749,6 @@ private fun TagConsumer<*>.textNoteBlock(
         blockId = block.blockId,
         classes = blockClass,
         text = block.text,
-        autoFocus = autoFocus,
         readOnly = readOnly,
         placeholderText = if (block is NoteBlock.Text.Content) "输入 / 呼出指令..." else null,
     )

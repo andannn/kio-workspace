@@ -45,7 +45,25 @@ function focusInput(input, cursorPosition = null) {
 }
 
 function focusBlock(block, cursorPosition = null) {
-    return focusInput(getBlockInput(block), cursorPosition)
+    const input = getBlockInput(block)
+    if (!input) return false
+
+    if (input.classList.contains('code-block') && cursorPosition === 'edit') {
+        editCodeBlock(input)
+        return true
+    }
+
+    if (input.classList.contains('table-block')) {
+        if (cursorPosition === 'edit' || cursorPosition === 'start') {
+            return focusInput(input.querySelector('.table-cell-input') ?? input, 'start')
+        }
+        if (cursorPosition === 'end') {
+            const cells = input.querySelectorAll('.table-cell-input')
+            return focusInput(cells[cells.length - 1] ?? input, 'end')
+        }
+    }
+
+    return focusInput(input, cursorPosition)
 }
 
 function focusPreviousBlock(element) {
@@ -86,15 +104,16 @@ function addTextBlockAfter(element, noteId, blockId, type = 'text', indent = 0) 
         return
     }
 
+    const anchorId = currentBlock.id
     const query = indent > 0 ? `type=${type}&indent=${indent}` : `type=${type}`
     return htmx.ajax(
         'POST',
         `/notes/${noteId}/blocks/${blockId}/after?${query}`,
         {
-            target: `#${currentBlock.id}`,
+            target: `#${anchorId}`,
             swap: 'afterend'
         }
-    )
+    ).then(() => focusBlock(document.getElementById(anchorId)?.nextElementSibling, 'start'))
 }
 
 function deleteBlock(element, noteId, blockId) {
@@ -139,15 +158,16 @@ function handleTitleKeyDown(event, input) {
         if (event.shiftKey) return
 
         const noteId = input.dataset.noteId
+        const containerId = `note-blocks-${noteId}`
 
         htmx.ajax(
             "POST",
             `/notes/${noteId}/blocks?type=text`,
             {
-                target: `#note-blocks-${noteId}`,
+                target: `#${containerId}`,
                 swap: 'afterbegin',
             }
-        )
+        ).then(() => focusBlock(document.getElementById(containerId)?.querySelector('.note-block'), 'start'))
         return
     }
 
@@ -298,17 +318,18 @@ function convertBlockToPlainText(input) {
     const currentBlock = getBlockContainer(input)
     if (!currentBlock) return
 
+    const blockId = currentBlock.id
     htmx.ajax(
         'POST',
         `/notes/${input.dataset.noteId}/blocks/${input.dataset.blockId}/change-type?type=text`,
         {
-            target: `#${currentBlock.id}`,
+            target: `#${blockId}`,
             swap: 'outerHTML',
             values: {
                 text: '',
             },
         }
-    )
+    ).then(() => focusBlock(document.getElementById(blockId), 'start'))
 }
 
 function handleCodeBlockKeyDown(event, input) {
@@ -684,6 +705,7 @@ function importMarkdownText(element, noteId, blockId, markdown) {
     const currentBlock = getBlockContainer(element)
     if (!currentBlock) return Promise.resolve()
 
+    const anchorId = currentBlock.id
     return htmx.ajax(
         'POST',
         `/notes/${noteId}/blocks/${blockId}/import-markdown`,
@@ -693,7 +715,7 @@ function importMarkdownText(element, noteId, blockId, markdown) {
             target: currentBlock,
             swap: 'afterend'
         }
-    )
+    ).then(() => focusBlock(document.getElementById(anchorId)?.nextElementSibling, 'start'))
 }
 
 function executeNoteBlockCommand(commandId, input) {
@@ -720,15 +742,17 @@ function executeNoteBlockCommand(commandId, input) {
         return
     }
 
+    const targetId = currentBlock.id
+    const focusPosition = (commandId === 'code' || commandId === 'table') ? 'edit' : 'start'
     htmx.ajax(
         'POST',
         `/notes/${noteId}/blocks/${blockId}/change-type?type=${commandId}`,
         {
-            target: `#${currentBlock.id}`,
+            target: `#${targetId}`,
             swap: 'outerHTML',
             values: { text: '' },
         }
-    )
+    ).then(() => focusBlock(document.getElementById(targetId), focusPosition))
 }
 
 function createSlashCommandMenu({ selector, onExecute, menuId = 'slash-command-menu' }) {
