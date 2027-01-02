@@ -8,25 +8,11 @@ import kio.http.respondHtml
 import kio.logger.currentLogger
 import kio.logger.info
 import kio.note.components.noteAsideMenu
-import kio.note.components.noteContent
 import kio.note.components.noteMainContentEmpty
 import kio.note.components.noteSlashCommandMenu
 import kio.note.util.Config
-import kio.shared.hxGet
-import kio.shared.hxPushUrl
-import kio.shared.hxSwap
-import kio.shared.hxTarget
-import kio.shared.hxTrigger
-import kio.shared.kioHead
-import kio.shared.sidebarToggle
-import kotlinx.coroutines.delay
+import kio.shared.*
 import kotlinx.html.*
-import kotlinx.html.head
-import kotlinx.html.link
-import kotlinx.html.script
-import kotlinx.html.title
-import kotlin.math.sign
-import kotlin.time.Duration.Companion.seconds
 
 fun TagConsumer<*>.kNoteHead(title: String) {
     kioHead(

@@ -25,17 +25,21 @@ import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
 context(_: Repository)
-fun Route.noteBlockOperations() {
-    route("{blockId}") {
-        inject(BlockId()) {
-            delete { call -> call.handleDeleteBlock() }
-            post("text") { call -> call.handleChangeTextBlock() }
-            post("upload-image") { call -> call.handleUploadImageBlock() }
-            post("after") { call -> call.handleAddBlockAfter() }
-            post("import-markdown") { call -> call.handleImportMarkdownAfter() }
-            post("change-type") { call -> call.handleChangeBlockType() }
-            post("checkbox") { call -> call.handleChangeCheckBox() }
-            post("indent") { call -> call.handleChangeBlockIndent() }
+fun Route.noteBlocks() {
+    route("blocks") {
+        post { call -> call.handleAddFirstBlock() }
+
+        route("{blockId}") {
+            inject(BlockId()) {
+                delete { call -> call.handleDeleteBlock() }
+                post("text") { call -> call.handleChangeTextBlock() }
+                post("upload-image") { call -> call.handleUploadImageBlock() }
+                post("after") { call -> call.handleAddBlockAfter() }
+                post("import-markdown") { call -> call.handleImportMarkdownAfter() }
+                post("change-type") { call -> call.handleChangeBlockType() }
+                post("checkbox") { call -> call.handleChangeCheckBox() }
+                post("indent") { call -> call.handleChangeBlockIndent() }
+            }
         }
     }
 }
@@ -64,6 +68,33 @@ private data class CoroutineBlockId(
     companion object Key : CoroutineContext.Key<CoroutineBlockId>
 
     override fun toString(): String = "CoroutineBlockId(${blockId})"
+}
+
+context(repo: Repository)
+private suspend fun CallContext.handleAddFirstBlock() {
+    val noteId = requireNoteId()
+    val type = requestParameters["type"]?.let { BlockType.parse(it) }
+
+    if (type == null) {
+        respond(HttpStatusCode.BadRequest)
+        return
+    }
+
+    val block = repo.addBlockAfter(
+        userId = requireAuthUser().userId,
+        noteId = noteId,
+        blockId = null,
+        type = type,
+    )
+
+    if (block == null) {
+        respond(HttpStatusCode.NotFound)
+        return
+    }
+
+    respondHtml {
+        noteBlock(noteId, block)
+    }
 }
 
 context(repo: Repository)
